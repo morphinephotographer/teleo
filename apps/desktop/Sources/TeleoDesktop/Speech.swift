@@ -19,6 +19,8 @@ protocol SpeechEngine: AnyObject {
 }
 
 enum SpeechEvent {
+    /// Words said from now on are recognized without delay.
+    case ready
     case partial(String)
     case final(String)
     /// A code the page explains to the reader; listening is over.
@@ -99,6 +101,7 @@ final class AppleEngine: SpeechEngine {
         running = true
         log("apple \(recognizer.locale.identifier), on this Mac: \(onDevice)")
         begin()
+        report(.ready)
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.rotate() }
     }
 
@@ -287,7 +290,7 @@ final class VoskEngine: SpeechEngine {
             stream = phrases.isEmpty
                 ? SherpaOnnxCreateOnlineStream(model.recognizer)
                 : SherpaOnnxCreateOnlineStreamWithHotwords(model.recognizer, phrases)
-            send(nil, String(format: "vosk ready in %.2f s", Date().timeIntervalSince(began)))
+            send(.ready, String(format: "vosk ready in %.2f s", Date().timeIntervalSince(began)))
         }
     }
 
@@ -328,10 +331,10 @@ final class VoskEngine: SpeechEngine {
         }
     }
 
-    private func send(_ event: SpeechEvent?, _ note: String? = nil) {
+    private func send(_ event: SpeechEvent, _ note: String? = nil) {
         DispatchQueue.main.async { [report, log] in
             if let note { log(note) }
-            if let event { report(event) }
+            report(event)
         }
     }
 }
@@ -487,6 +490,7 @@ final class SpeechService {
         let report: (SpeechEvent) -> Void = { [weak self] event in
             guard let self, self.id == id else { return }
             switch event {
+            case .ready: self.emit(id, "start", "")
             case .partial(let text):
                 self.results += 1
                 self.emit(id, "partial", text)
@@ -516,7 +520,6 @@ final class SpeechService {
             guard microphone.start() else { return fail("audio-capture") }
             self.microphone = microphone
         }
-        emit(id, "start", "")
     }
 
     /// Asks once for the microphone and, for Apple, for speech recognition.

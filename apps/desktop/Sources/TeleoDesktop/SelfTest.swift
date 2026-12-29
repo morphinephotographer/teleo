@@ -10,6 +10,7 @@ final class SelfTest {
     private weak var browser: BrowserController?
     private let folder: URL
     private let engine: String
+    private let name: String
     private let text: String
     private let seconds: Double
     private var step = 0
@@ -25,7 +26,8 @@ final class SelfTest {
         self.text = text
         engine = environment["TELEO_SELFTEST_ENGINE"] ?? "vosk"
         seconds = Double(environment["TELEO_SELFTEST_SECONDS"] ?? "") ?? 12
-        browser.speech.recording = URL(fileURLWithPath: audio)
+        if audio != "microphone" { browser.speech.recording = URL(fileURLWithPath: audio) }
+        name = environment["TELEO_SELFTEST_NAME"] ?? engine
         try? FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true)
     }
 
@@ -92,7 +94,7 @@ final class SelfTest {
               alert: document.querySelector('.reader [role=alert]')?.textContent ?? null,
               status: document.querySelector('.voice-status')?.textContent ?? null };
             """)
-        await picture("reader-\(engine)")
+        await picture("reader-\(name)")
         finish(["before": before ?? NSNull(), "after": after ?? NSNull()])
     }
 
@@ -108,7 +110,7 @@ final class SelfTest {
         var report = result
         report["history"] = browser?.speech.history ?? ""
         if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
-            try? data.write(to: folder.appendingPathComponent("result-\(engine).json"))
+            try? data.write(to: folder.appendingPathComponent("result-\(name).json"))
         }
         NSApp.terminate(nil)
     }

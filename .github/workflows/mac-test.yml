@@ -44,21 +44,31 @@ jobs:
           cat check/result-vosk.json
           grep -q "про себя" check/result-vosk.json
           ! grep -q "второе предложение.*\"$" <(grep '"read"' check/result-vosk.json)
-      - name: Try Apple recognition (informative)
+      # Started like a user does, so macOS asks on behalf of teleo. itself.
+      - name: Try Apple recognition and the microphone (informative)
         if: always()
         continue-on-error: true
         run: |
           for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','cc.teleo.desktop.test',0,2,3,1,'UNUSED',0);" || true
+            for service in kTCCServiceSpeechRecognition kTCCServiceMicrophone; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('$service','cc.teleo.desktop.test',0,2,3,1,'UNUSED',0);" || true
+            done
           done
           sudo killall tccd || true
-          export TELEO_SELFTEST="$PWD/check" TELEO_SELFTEST_AUDIO="$PWD/check/voice.wav" TELEO_SELFTEST_ENGINE=apple TELEO_SELFTEST_SECONDS=20
-          export TELEO_SELFTEST_TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
-          "apps/desktop/dist/teleo. test.app/Contents/MacOS/teleo" > check/app-apple.log 2>&1 & PID=$!
-          for i in $(seq 90); do [ -f check/result-apple.json ] && break; sleep 1; done
-          screencapture -x check/screen.png || true
-          kill $PID 2>/dev/null || true
-          cat check/result-apple.json
+          TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
+          try() { # name engine audio
+            open -n --env TELEO_SELFTEST="$PWD/check" --env TELEO_SELFTEST_NAME="$1" --env TELEO_SELFTEST_ENGINE="$2" \
+              --env TELEO_SELFTEST_AUDIO="$3" --env TELEO_SELFTEST_SECONDS=20 --env TELEO_SELFTEST_TEXT="$TEXT" "apps/desktop/dist/teleo. test.app"
+            for i in $(seq 60); do [ -f "check/result-$1.json" ] && break; sleep 1; done
+            screencapture -x "check/screen-$1.png" || true
+            cat "check/result-$1.json" || echo "no result for $1"
+            pkill -x teleo || true
+            sleep 2
+          }
+          try apple apple "$PWD/check/voice.wav"
+          try microphone vosk microphone
+          try microphone-apple apple microphone
+          cp ~/Library/Logs/DiagnosticReports/teleo* check/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
