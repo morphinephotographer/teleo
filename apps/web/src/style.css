@@ -58,9 +58,9 @@ select,
 button {
   font-size: 13px;
   font-weight: 500;
+  /* No color here: WebKit can leave an icon in the old color after the transition. */
   transition:
     background 0.18s,
-    color 0.18s,
     box-shadow 0.18s,
     transform 0.18s;
   touch-action: manipulation;
@@ -6877,6 +6877,7 @@ input[type="checkbox"] {
   color: #ff6b6b;
 }
 .app-shell.route-studio > header.topbar .topbar-read {
+  transition: transform 0.18s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
