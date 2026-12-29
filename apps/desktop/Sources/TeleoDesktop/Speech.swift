@@ -414,8 +414,15 @@ final class VoskEngine: SpeechEngine {
     }
     private static var prepared: (text: String, phrases: String)?  // queue only
 
+    /// Before the app quits: waits for recognition in progress, which must not outlive the app.
+    static func close() {
+        closed = true
+        queue.sync { model = nil }
+    }
+    private static var closed = false  // set once, on quitting
+
     private static func loadModel() {
-        guard model == nil, let resources = Bundle.main.resourceURL else { return }
+        guard !closed, model == nil, let resources = Bundle.main.resourceURL else { return }
         model = VoskModel(
             directory: resources.appendingPathComponent("vosk-ru"),
             vocabulary: resources.appendingPathComponent("vosk-ru-bpe.vocab"))
@@ -461,9 +468,9 @@ final class VoskEngine: SpeechEngine {
     }
 
     private func recognize(_ samples: [Float], _ rate: Int32) {
-        guard !stopped, let stream, let recognizer = Self.model?.recognizer else { return }
+        guard !stopped, !Self.closed, let stream, let recognizer = Self.model?.recognizer else { return }
         SherpaOnnxOnlineStreamAcceptWaveform(stream, rate, samples, Int32(samples.count))
-        while SherpaOnnxIsOnlineStreamReady(recognizer, stream) == 1 {
+        while !Self.closed, SherpaOnnxIsOnlineStreamReady(recognizer, stream) == 1 {
             SherpaOnnxDecodeOnlineStream(recognizer, stream)
         }
         var text = ""

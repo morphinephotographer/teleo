@@ -59,7 +59,7 @@ jobs:
           TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
           try() { # name engine audio
             open -n --env TELEO_SELFTEST="$PWD/check" --env TELEO_SELFTEST_NAME="$1" --env TELEO_SELFTEST_ENGINE="$2" \
-              --env TELEO_SELFTEST_AUDIO="$3" --env TELEO_SELFTEST_SECONDS=20 --env TELEO_SELFTEST_WAIT="${WAIT:-4}" --env TELEO_SELFTEST_TEXT="$TEXT" "apps/desktop/dist/teleo. test.app"
+              --env TELEO_SELFTEST_AUDIO="$3" --env TELEO_SELFTEST_SECONDS="${SECONDS_READING:-20}" --env TELEO_SELFTEST_WAIT="${WAIT:-4}" --env TELEO_SELFTEST_TEXT="$TEXT" "apps/desktop/dist/teleo. test.app"
             sleep 5
             screencapture -x "check/window-$1.png" || true
             for i in $(seq 100); do [ -f "check/result-$1.json" ] && break; sleep 1; done
@@ -79,7 +79,15 @@ jobs:
           defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 1
           killall cfprefsd assistantd localspeechrecognition 2>/dev/null || true
           WAIT=15 try apple-english-dictation apple "$PWD/check/english.aiff"
+          # Quitting while Vosk listens, several times.
+          TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя."
+          for n in 1 2 3 4 5 6; do SECONDS_READING=$n try "quit-$n" vosk "$PWD/check/voice.wav"; done
+      - name: No crashes
+        if: always()
+        run: |
+          sleep 15
           cp ~/Library/Logs/DiagnosticReports/teleo* check/ 2>/dev/null || true
+          ! ls check/teleo*.ips
       - uses: actions/upload-artifact@v4
         if: always()
         with:
