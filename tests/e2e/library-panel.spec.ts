@@ -299,7 +299,7 @@ test("folder ellipsis, transparent actions and selection dot match the refined l
   await expect(selected).toHaveAttribute("aria-current", "true");
   await expect(selected).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const dot = await selected.evaluate((el) => {
-    const dot = getComputedStyle(el, "::before");
+    const dot = getComputedStyle(el.querySelector(".library-dot")!);
     return {
       color: dot.backgroundColor,
       width: dot.width,
@@ -328,13 +328,7 @@ test("folder ellipsis, transparent actions and selection dot match the refined l
     .filter({ hasText: "Текст 1" })
     .click();
   await expect(selected).not.toHaveAttribute("aria-current", "true");
-  await expect
-    .poll(() =>
-      selected.evaluate(
-        (el) => getComputedStyle(el, "::before").backgroundColor,
-      ),
-    )
-    .toBe("rgba(0, 0, 0, 0)");
+  await expect(library.locator(".library-dot")).toHaveCount(1);
   await expect(
     library.locator('.library-document[aria-current="true"]'),
   ).toHaveCount(1);

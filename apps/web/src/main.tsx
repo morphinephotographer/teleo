@@ -1068,7 +1068,10 @@ function App() {
           if (index < 0) list.push(saved);
           else list[index] = saved;
         }
-        const visible = list.filter((item) => !item.deletedAt);
+        // Newest first, as new scripts are added while working.
+        const visible = list
+          .filter((item) => !item.deletedAt)
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
         setScripts(visible);
         setTrash(deleted);
         setWelcomeSettings(initialized.settings);

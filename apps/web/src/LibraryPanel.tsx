@@ -88,6 +88,9 @@ export function LibraryPanel({
               disabled={trashOpen}
               onClick={() => onOpen(s.scriptId)}
             >
+              {!trashOpen && s.scriptId === selected && (
+                <i className="library-dot" aria-hidden="true" />
+              )}
               <Icon name="file" />
               <span>
                 <strong>{title}</strong>
