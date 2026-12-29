@@ -132,12 +132,13 @@ final class ScriptLanguageModel {
         Task.detached(priority: .utility) {
             let result: Result<SFSpeechLanguageModel.Configuration, Error>
             do { result = .success(try await Self.build(phrases, language)) } catch { result = .failure(error) }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.building == key else { return }  // the script has changed since
-                self.building = ""
+            DispatchQueue.main.async {
+                let shared = Self.shared
+                guard shared.building == key else { return }  // the script has changed since
+                shared.building = ""
                 switch result {
                 case .success(let configuration):
-                    self.ready = (key, configuration)
+                    shared.ready = (key, configuration)
                     log(String(format: "apple learned the script: %d phrases, %.1f s", phrases.count, Date().timeIntervalSince(began)))
                 case .failure(let error): log("apple could not learn the script: \(error.localizedDescription)")
                 }
@@ -316,6 +317,13 @@ final class AppleEngine: SpeechEngine {
         log("apple error \(problem.domain) \(problem.code): \(problem.localizedDescription)")
         endTask()
         if problem.domain == "kLSRErrorDomain", problem.code == 201 {
+            // Dictation is off: this Mac does not recognize by itself, Apple's servers still may.
+            if onDevice {
+                log("apple: switching to Apple's servers")
+                onDevice = false
+                begin()
+                return
+            }
             report(.failed("mac-dictation:\(problem.localizedDescription)"))
             return
         }

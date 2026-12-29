@@ -72,7 +72,11 @@ jobs:
           # A script of rare words, which the system learns before reading where it can.
           TEXT="Zelmira Quandt photographs the Brontewick lighthouse with a Hasselwick lens. This second sentence is never read aloud."
           say -o check/english.aiff "Zelmira Quandt photographs the Brontewick lighthouse with a Hasselwick lens." || true
-          WAIT=40 try apple-english apple "$PWD/check/english.aiff"
+          WAIT=15 try apple-english apple "$PWD/check/english.aiff"
+          defaults write com.apple.assistant.support "Dictation Enabled" -bool true
+          defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 1
+          killall cfprefsd assistantd localspeechrecognition 2>/dev/null || true
+          WAIT=15 try apple-english-dictation apple "$PWD/check/english.aiff"
           cp ~/Library/Logs/DiagnosticReports/teleo* check/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
