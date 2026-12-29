@@ -60,6 +60,8 @@ jobs:
           try() { # name engine audio
             open -n --env TELEO_SELFTEST="$PWD/check" --env TELEO_SELFTEST_NAME="$1" --env TELEO_SELFTEST_ENGINE="$2" \
               --env TELEO_SELFTEST_AUDIO="$3" --env TELEO_SELFTEST_SECONDS=20 --env TELEO_SELFTEST_WAIT="${WAIT:-4}" --env TELEO_SELFTEST_TEXT="$TEXT" "apps/desktop/dist/teleo. test.app"
+            sleep 5
+            screencapture -x "check/window-$1.png" || true
             for i in $(seq 100); do [ -f "check/result-$1.json" ] && break; sleep 1; done
             screencapture -x "check/screen-$1.png" || true
             cat "check/result-$1.json" || echo "no result for $1"

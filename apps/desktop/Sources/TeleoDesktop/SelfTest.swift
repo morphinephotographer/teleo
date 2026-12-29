@@ -16,6 +16,7 @@ final class SelfTest {
     /// Time to study the script before Read is pressed.
     private let pause: Double
     private var step = 0
+    private var page: Any = NSNull()
     let address = URL(string: "https://teleo.cc/studio?lang=en")!
 
     init?(browser: BrowserController) {
@@ -75,7 +76,13 @@ final class SelfTest {
             area.blur();
             await wait(1500);
             """, ["engine": engine, "text": text])
-        await picture("studio")
+        page = try await run(
+            """
+            const library = document.querySelector('.library');
+            return { visible: document.visibilityState, library: library && getComputedStyle(library).opacity,
+              animations: document.getAnimations().map((a) => (a.animationName || 'transition') + ' ' + a.playState + ' ' + a.currentTime) };
+            """) ?? NSNull()
+        await picture("studio-\(name)")
         browser?.reload()  // the script must survive this
     }
 
@@ -112,6 +119,7 @@ final class SelfTest {
 
     private func finish(_ result: [String: Any]) {
         var report = result
+        report["page"] = page
         report["history"] = browser?.speech.history ?? ""
         if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: folder.appendingPathComponent("result-\(name).json"))

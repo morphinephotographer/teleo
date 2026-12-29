@@ -307,7 +307,7 @@ output {
   flex-direction: column;
   gap: 12px;
   overflow: auto;
-  animation: panel-in 0.2s ease;
+  animation: library-in 0.2s ease;
 }
 .section-title {
   display: grid;
@@ -972,6 +972,12 @@ output {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 30;
+}
+/* Never starts transparent: a window opened in the background does not play animations. */
+@keyframes library-in {
+  from {
+    transform: translateX(-8px);
+  }
 }
 @keyframes panel-in {
   from {
