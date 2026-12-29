@@ -106,7 +106,7 @@ export class HostPreview {
       paragraph,
       offset,
       speedUnit: "multiplier",
-      timestamp: Date.now(),
+      timestamp: performance.timeOrigin + performance.now(),
     } satisfies PreviewPosition);
   }
   disconnect() {
