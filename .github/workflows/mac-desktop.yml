@@ -13,6 +13,7 @@ jobs:
   build:
     # The build is universal; Intel machines are the ones GitHub has free.
     runs-on: macos-26-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,7 +21,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Download the speech model
+        timeout-minutes: 10
+        run: bash apps/desktop/scripts/fetch-vosk.sh
       - name: Build app and DMG
+        timeout-minutes: 20
         run: |
           swift --version
           set -o pipefail

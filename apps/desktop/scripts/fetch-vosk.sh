@@ -10,7 +10,7 @@ BASE=https://github.com/k2-fsa/sherpa-onnx/releases/download
 
 get() { # url sha256 file
   if [ ! -f "$3" ] || ! echo "$2  $3" | shasum -a 256 -c - >/dev/null 2>&1; then
-    curl -fsSL --retry 4 --retry-all-errors -o "$3" "$1"
+    curl -fsSL --retry 6 --retry-all-errors --connect-timeout 20 --speed-limit 20000 --speed-time 30 -o "$3" "$1"
   fi
   echo "$2  $3" | shasum -a 256 -c -
 }
