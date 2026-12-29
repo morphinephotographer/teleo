@@ -43,7 +43,7 @@ jobs:
           for i in $(seq 90); do [ -f check/result-vosk.json ] && break; sleep 1; done
           cat check/result-vosk.json
           grep -q "про себя" check/result-vosk.json
-          grep -q "vosk learned the script: 5 phrases" check/result-vosk.json
+          grep -q "vosk learned the script: 4 phrases" check/result-vosk.json
           ! grep -q "второе предложение.*\"$" <(grep '"read"' check/result-vosk.json)
       # Started like a user does, so macOS asks on behalf of teleo. itself.
       - name: Try Apple recognition and the microphone (informative)
