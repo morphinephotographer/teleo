@@ -2610,7 +2610,12 @@ function App() {
                     disabled={!current}
                     onClick={() => (reading ? editMode() : void startReader())}
                   >
-                    <Icon name={reading ? "pencil" : "play"} />
+                    {/* Two icons, not one recolored: WebKit can keep the old color. */}
+                    {reading ? (
+                      <Icon key="editor" name="pencil" />
+                    ) : (
+                      <Icon key="read" name="play" />
+                    )}
                     <span>{t(reading ? "editor" : "read")}</span>
                   </button>
                 </div>
