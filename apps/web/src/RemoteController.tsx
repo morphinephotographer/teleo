@@ -30,7 +30,7 @@ import { formatSpeed, stepSpeed } from "../../../packages/protocol/speed";
 import {
   SeekQueue,
   REMOTE_SEEK_INTERVAL,
-  scrollToTextOffset,
+  scrollTopForTextOffset,
   textOffsetAtView,
 } from "./text-position";
 import { type Key } from "./i18n";
@@ -125,6 +125,7 @@ function HostSlider({
           pending.current = next;
           if (!timer.current) timer.current = setTimeout(flush, 200);
         }}
+        onKeyUp={flush}
         onBlur={() => {
           active.current = false;
           flush();
@@ -198,14 +199,20 @@ export function RemoteController({
     quickTrigger = useRef<HTMLButtonElement>(null);
   const lastSession = useRef("");
   const textFrame = useRef<HTMLDivElement>(null);
-  const [textHeight, setTextHeight] = useState(0);
+  const [textSize, setTextSize] = useState({ width: 0, height: 0 });
   const guidePosition = c?.focusPosition ?? 35;
   const follow = useRef(new RemoteTextFollow());
   const followFrame = useRef(0);
   useLayoutEffect(() => {
     const frame = textFrame.current;
     if (!frame) return;
-    const measure = () => setTextHeight(frame.clientHeight);
+    const measure = () => {
+      const width = frame.clientWidth,
+        height = frame.clientHeight;
+      setTextSize((old) =>
+        old.width === width && old.height === height ? old : { width, height },
+      );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
@@ -254,11 +261,25 @@ export function RemoteController({
     clearTimeout(settleTimer.current);
     setScrub(null);
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     cancelScroll();
-    cancelAnimationFrame(followFrame.current);
-    follow.current.reset();
   }, [c?.target, connected, preview.allowed, preview.script?.revision]);
+  // Followed in pixels: any new layout starts from the next host sample.
+  useLayoutEffect(() => {
+    follow.current.reset();
+  }, [
+    c?.target,
+    connected,
+    preview.allowed,
+    preview.script?.revision,
+    content,
+    guidePosition,
+    textSize,
+    expanded,
+    quick,
+    visibleText,
+    advanced,
+  ]);
   useEffect(() => {
     const stop = () => {
       cancelScroll();
@@ -302,20 +323,17 @@ export function RemoteController({
       seekQueue.current?.cancel();
       pendingSeek.current = null;
       clearTimeout(settleTimer.current);
+      if (scroll.current) follow.current.reset(scroll.current.scrollTop);
     }
     gesture.current = kind;
-    if (kind === "text") {
-      cancelAnimationFrame(followFrame.current);
-      if (scroll.current)
-        follow.current.reset(
-          textOffsetAtView(scroll.current, content, guidePosition),
-        );
-    }
+    if (kind === "text") cancelAnimationFrame(followFrame.current);
     gestureTarget.current = c.target;
     programmatic.current = false;
     clearTimeout(gestureTimer.current);
   };
   const finishScroll = () => {
+    if (gesture.current === "text" && scroll.current)
+      follow.current.reset(scroll.current.scrollTop);
     gesture.current = null;
     setScrollVersion((v) => v + 1);
   };
@@ -411,17 +429,29 @@ export function RemoteController({
       return;
     // A timeline gesture follows every host sample, including before pointer release.
     // Native finger scrolling owns its own position until the gesture/inertia ends.
+    const view = scroll.current,
+      maximum = Math.max(0, view.scrollHeight - view.clientHeight);
     follow.current.receive(
-      sample,
+      {
+        ...sample,
+        offset: scrollTopForTextOffset(
+          view,
+          content,
+          sample.offset,
+          guidePosition,
+        ),
+      },
       performance.now(),
       gesture.current !== "timeline" && !pendingSeek.current,
     );
     const tick = (now: number) => {
-      if (gesture.current === "text" || !scroll.current) return;
-      const next = follow.current.step(now);
+      if (gesture.current === "text" || scroll.current !== view) return;
+      const next = follow.current.step(now, maximum);
       if (!next) return;
-      programmatic.current = true;
-      scrollToTextOffset(scroll.current, content, next.offset, guidePosition);
+      if (Math.abs(view.scrollTop - next.offset) >= 0.5) {
+        programmatic.current = true;
+        view.scrollTop = next.offset;
+      }
       if (next.active) followFrame.current = requestAnimationFrame(tick);
     };
     followFrame.current = requestAnimationFrame(tick);
@@ -432,7 +462,7 @@ export function RemoteController({
     connected,
     preview.allowed,
     guidePosition,
-    textHeight,
+    textSize,
     expanded,
     quick,
     visibleText,
@@ -648,14 +678,17 @@ export function RemoteController({
             clearTimeout(gestureTimer.current);
             gestureTimer.current = setTimeout(finishScroll, 180);
           }}
-          onTouchCancel={cancelScroll}
+          onTouchCancel={() => {
+            cancelScroll();
+            setScrollVersion((v) => v + 1);
+          }}
           aria-label={t("textSettings")}
           style={{
             fontSize: "18pt",
             lineHeight: 1.6,
-            paddingTop: hasScript ? (textHeight * guidePosition) / 100 : 4,
+            paddingTop: hasScript ? (textSize.height * guidePosition) / 100 : 4,
             paddingBottom: hasScript
-              ? textHeight * (1 - guidePosition / 100)
+              ? textSize.height * (1 - guidePosition / 100)
               : 8,
             touchAction: "pan-y",
           }}

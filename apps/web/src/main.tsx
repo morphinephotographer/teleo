@@ -68,7 +68,12 @@ import {
   restoreAnchor,
   type ReadingAnchor,
 } from "./reading-anchor";
-import { scrollToTextOffset, textOffsetAtView } from "./text-position";
+import {
+  scrollToTextOffset,
+  scrollTopForTextOffset,
+  textOffsetAtView,
+  textPositionAtView,
+} from "./text-position";
 import {
   VoiceFollow,
   voiceFollowSupported,
@@ -268,7 +273,7 @@ function App() {
   const voiceTarget = useRef<number | null>(null);
   const voiceScroll = useRef({
     desired: -1,
-    measured: 0,
+    velocity: 0,
     value: -1,
     userAt: 0,
     painted: -1,
@@ -362,7 +367,9 @@ function App() {
         ...saved.anchor,
         delta:
           saved.anchor.delta -
-          (engine.playing ? engine.position - saved.position : 0) *
+          (engine.playing || voice.running
+            ? engine.position - saved.position
+            : 0) *
             (saved.mirrored ? -1 : 1),
       };
       restoreAnchor(view, anchor, focusPosition);
@@ -715,7 +722,7 @@ function App() {
     const from = Math.round(readingOffset(view));
     voiceScroll.current = {
       desired: -1,
-      measured: 0,
+      velocity: 0,
       value: -1,
       userAt: 0,
       painted: -1,
@@ -803,6 +810,7 @@ function App() {
       if (now - s.userAt < 1200) return;
       s.userAt = 0;
       s.value = -1;
+      s.desired = -1;
       voice.jump(readingOffset(view));
     }
     const target = voiceTarget.current;
@@ -811,24 +819,30 @@ function App() {
       paintVoiceHighlight(view, target);
       s.painted = target;
     }
-    if (s.desired < 0 || now - s.measured > 300) {
-      const keep = view.scrollTop;
-      scrollToTextOffset(
+    if (s.desired < 0)
+      s.desired = scrollTopForTextOffset(
         view,
         previewOffsetsRef.current,
         target,
         focusPositionRef.current,
       );
-      s.desired = view.scrollTop;
-      view.scrollTop = keep;
-      s.measured = now;
-    }
-    if (s.value < 0 || Math.abs(view.scrollTop - s.value) > 2)
+    if (s.value < 0 || Math.abs(view.scrollTop - s.value) > 2) {
       s.value = view.scrollTop;
-    const gap = s.desired - s.value;
-    s.value =
-      Math.abs(gap) < 0.5 ? s.desired : s.value + gap * (1 - Math.exp(-dt * 4));
-    view.scrollTop = s.value;
+      s.velocity = 0;
+    }
+    // Critically damped spring: keeps its speed between recognized words, never overshoots.
+    const gap = s.value - s.desired,
+      decay = Math.exp(-12 * dt),
+      pull = s.velocity + 12 * gap,
+      left = (gap + pull * dt) * decay;
+    if (Math.abs(left) < 0.5 || gap * left <= 0) {
+      s.value = s.desired;
+      s.velocity = 0;
+    } else {
+      s.value = s.desired + left;
+      s.velocity = (s.velocity - 12 * pull * dt) * decay;
+    }
+    if (Math.abs(view.scrollTop - s.value) >= 0.5) view.scrollTop = s.value;
     engine.position = viewPosition(view);
   };
   /**
@@ -1810,11 +1824,9 @@ function App() {
         );
         return;
       }
-      const anchor = captureAnchor(view, focusPosition);
-      const index = anchor?.paragraph || 0;
-      const offset = Math.round(
-        textOffsetAtView(view, previewOffsets, focusPosition),
-      );
+      const place = textPositionAtView(view, previewOffsets, focusPosition);
+      const index = place.paragraph;
+      const offset = Math.round(place.offset);
       lastPreviewPosition.current = {
         paragraph: index,
         offset,
@@ -1830,7 +1842,7 @@ function App() {
       );
     };
     update();
-    const timer = setInterval(update, 250);
+    const timer = setInterval(update, 200);
     return () => clearInterval(timer);
   }, [reading, remoteStatus, route, focusPosition, previewOffsets]);
   useEffect(() => {

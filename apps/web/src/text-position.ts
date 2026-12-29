@@ -1,14 +1,17 @@
-import { captureAnchor } from "./reading-anchor";
 type Block = { text: string; offset: number };
-function geometry(p: HTMLElement) {
+const reversed = (p: HTMLElement) =>
+  new DOMMatrixReadOnly(getComputedStyle(p.parentElement!).transform).d < 0;
+/** Paragraph top in reading direction (mirror V flips the axis). */
+function topOf(p: Element, reverse: boolean) {
+  const rect = p.getBoundingClientRect();
+  return reverse ? -rect.bottom : rect.top;
+}
+function geometry(p: HTMLElement, reverse = reversed(p)) {
   const node = p.firstChild;
   if (!(node instanceof Text) || !node.length) return null;
-  const reverse =
-    new DOMMatrixReadOnly(getComputedStyle(p.parentElement!).transform).d < 0;
-  const rect = p.getBoundingClientRect();
-  const top = reverse ? -rect.bottom : rect.top;
+  const top = topOf(p, reverse);
+  const range = document.createRange();
   const y = (offset: number) => {
-    const range = document.createRange();
     let i = Math.max(0, Math.min(node.length - 1, offset));
     if (i > 0 && /[\uDC00-\uDFFF]/.test(node.data[i])) i--;
     range.setStart(node, i);
@@ -39,16 +42,58 @@ function geometry(p: HTMLElement) {
     }
     const end = lo,
       lineTop = top + row - first;
-    const next = p.nextElementSibling?.getBoundingClientRect();
+    const next = p.nextElementSibling;
     const advance =
       end < node.length
         ? y(end) - row
         : next
-          ? (reverse ? -next.bottom : next.top) - lineTop
+          ? topOf(next, reverse) - lineTop
           : parseFloat(getComputedStyle(p).lineHeight);
     return { start, end, top: lineTop, advance: Math.max(1, advance || 1) };
   };
-  return { node, y, line, reverse };
+  return { node, y, line, reverse, top, first };
+}
+/** The paragraph and the continuous character coordinate at the guide. */
+export function textPositionAtView(
+  view: HTMLElement,
+  blocks: Block[],
+  focus = 0,
+) {
+  const paragraphs = view.querySelectorAll<HTMLElement>("[data-paragraph]");
+  if (!paragraphs.length || !blocks.length) return { paragraph: 0, offset: 0 };
+  const reverse = reversed(paragraphs[0]);
+  const screen =
+    view.getBoundingClientRect().top + (view.clientHeight * focus) / 100;
+  const target = reverse ? -screen : screen;
+  // The last paragraph that starts before the guide.
+  let first = 0,
+    last = Math.min(paragraphs.length, blocks.length) - 1;
+  while (first < last) {
+    const m = Math.ceil((first + last) / 2);
+    if (topOf(paragraphs[m], reverse) <= target) first = m;
+    else last = m - 1;
+  }
+  const g = geometry(paragraphs[first], reverse);
+  if (!g) return { paragraph: first, offset: blocks[first].offset };
+  // A character on the last rendered line that starts before the guide.
+  let lo = 0,
+    hi = g.node.length - 1;
+  while (lo < hi) {
+    const m = Math.ceil((lo + hi) / 2);
+    if (g.top + g.y(m) - g.first <= target) lo = m;
+    else hi = m - 1;
+  }
+  const row = g.line(lo),
+    fraction = Math.max(0, Math.min(1, (target - row.top) / row.advance));
+  return {
+    paragraph: first,
+    offset:
+      blocks[first].offset +
+      Math.min(
+        blocks[first].text.length,
+        row.start + (row.end - row.start) * fraction,
+      ),
+  };
 }
 /** Continuous character coordinate; no paragraph percentage or device-specific pixel ratio. */
 export function textOffsetAtView(
@@ -56,49 +101,26 @@ export function textOffsetAtView(
   blocks: Block[],
   focus = 0,
 ) {
-  const anchor = captureAnchor(view, focus);
-  const p =
-    anchor &&
-    view.querySelectorAll<HTMLElement>("[data-paragraph]")[anchor.paragraph];
-  const g = p && geometry(p);
-  if (!anchor || !g || !blocks[anchor.paragraph]) return 0;
-  const rect = view.getBoundingClientRect(),
-    screen = rect.top + (view.clientHeight * focus) / 100;
-  const target = g.reverse ? -screen : screen;
-  let lo = 0,
-    hi = g.node.length - 1;
-  // Find a character on the last rendered line that starts before the guide.
-  const firstY = g.y(0),
-    pTop = g.reverse
-      ? -p.getBoundingClientRect().bottom
-      : p.getBoundingClientRect().top;
-  while (lo < hi) {
-    const m = Math.ceil((lo + hi) / 2);
-    if (pTop + g.y(m) - firstY <= target) lo = m;
-    else hi = m - 1;
-  }
-  const row = g.line(lo),
-    fraction = Math.max(0, Math.min(1, (target - row.top) / row.advance));
-  return (
-    blocks[anchor.paragraph].offset +
-    Math.min(
-      blocks[anchor.paragraph].text.length,
-      row.start + (row.end - row.start) * fraction,
-    )
-  );
+  return textPositionAtView(view, blocks, focus).offset;
 }
-export function scrollToTextOffset(
+/** The scroll position that puts a character coordinate at the guide; does not scroll. */
+export function scrollTopForTextOffset(
   view: HTMLElement,
   blocks: Block[],
   offset: number,
   focus = 0,
 ) {
-  if (!blocks.length) return;
-  let index = blocks.length - 1;
-  while (index > 0 && blocks[index].offset > offset) index--;
+  if (!blocks.length) return view.scrollTop;
+  let index = 0,
+    last = blocks.length - 1;
+  while (index < last) {
+    const m = Math.ceil((index + last) / 2);
+    if (blocks[m].offset <= offset) index = m;
+    else last = m - 1;
+  }
   const p = view.querySelectorAll<HTMLElement>("[data-paragraph]")[index];
   const g = p && geometry(p);
-  if (!g) return;
+  if (!g) return view.scrollTop;
   const local = Math.max(
     0,
     Math.min(blocks[index].text.length, offset - blocks[index].offset),
@@ -111,16 +133,24 @@ export function scrollToTextOffset(
       Math.min(1, (local - row.start) / Math.max(1, row.end - row.start)),
     ) *
       row.advance;
-  const r = view.getBoundingClientRect(),
-    screen = r.top + (view.clientHeight * focus) / 100;
+  const screen =
+    view.getBoundingClientRect().top + (view.clientHeight * focus) / 100;
   const delta = point - (g.reverse ? -screen : screen);
-  view.scrollTop = Math.max(
+  return Math.max(
     0,
     Math.min(
       view.scrollHeight - view.clientHeight,
       view.scrollTop + delta * (g.reverse ? -1 : 1),
     ),
   );
+}
+export function scrollToTextOffset(
+  view: HTMLElement,
+  blocks: Block[],
+  offset: number,
+  focus = 0,
+) {
+  view.scrollTop = scrollTopForTextOffset(view, blocks, offset, focus);
 }
 
 // Leave room within the existing 20 messages/s budget for ACKs, preview chunks and host state.

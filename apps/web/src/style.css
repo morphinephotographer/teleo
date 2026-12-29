@@ -4956,6 +4956,14 @@ input[type="checkbox"] {
   overflow: auto;
   padding: 6px;
 }
+@media (max-height: 500px) {
+  .mobile-reader-options {
+    max-height: min(
+      48dvh,
+      max(44px, calc(var(--visual-height, 100dvh) - 315px))
+    );
+  }
+}
 .mobile-reader-slider {
   display: grid;
   grid-template-columns: minmax(85px, 1fr) minmax(70px, 1fr) 32px;

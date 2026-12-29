@@ -360,7 +360,7 @@ export function ReaderDock({
                 aria-pressed={p.countdownSeconds === n}
                 onClick={() => preference({ countdownSeconds: n })}
               >
-                {n ? n + "s" : t("offShort")}
+                {n ? `${n}\u202f${t("secondsShort")}` : t("offShort")}
               </button>
             ))}
           </div>
