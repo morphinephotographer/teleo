@@ -2,6 +2,16 @@ export const en = {
   voiceSource: "Microphone source",
   voiceLocal: "This device",
   voicePhone: "iPhone microphone",
+  voiceAppleEngine: "Mac · Apple",
+  voiceVoskEngine: "Mac · Vosk",
+  voiceVoskLanguage:
+    "Vosk understands Russian only in this test version. Choose Mac · Apple for this script.",
+  voiceMacPermission:
+    "Allow teleo. to use the microphone and Speech Recognition: System Settings → Privacy & Security, then try again.",
+  voiceMacDictation:
+    "Apple speech recognition is off or this language is not available. Turn on System Settings → Keyboard → Dictation and add the language, or choose Mac · Vosk for Russian.",
+  voiceMacPrivacy:
+    "Mac · Vosk recognizes speech on this Mac, without the internet. Mac · Apple works on this Mac when the language allows it; otherwise Apple may process the audio on its servers. teleo. does not store audio or recognized phrases.",
   voicePhoneSetup: "Mic setup",
   voicePhoneTap: "Start mic",
   voicePhoneResume: "Resume mic",
@@ -191,7 +201,6 @@ export const en = {
     "Share script text only with the authorized phone. Playback controls work with preview off.",
   previewTooLarge:
     "This script is too large for remote preview. Reading and control remain available.",
-  skip: "Skip intro",
   currentScript: "Current script",
   chooseScript: "Choose a script",
   workspaceMode: "Workspace mode",
@@ -424,6 +433,16 @@ export const uk: Record<Key, string> = {
   voiceSource: "Джерело мікрофона",
   voiceLocal: "Цей пристрій",
   voicePhone: "Мікрофон iPhone",
+  voiceAppleEngine: "Mac · Apple",
+  voiceVoskEngine: "Mac · Vosk",
+  voiceVoskLanguage:
+    "У цій тестовій версії Vosk розуміє лише російську. Для цього тексту виберіть Mac · Apple.",
+  voiceMacPermission:
+    "Дозвольте teleo. мікрофон і розпізнавання мовлення: Системні параметри → Приватність і безпека, потім спробуйте знову.",
+  voiceMacDictation:
+    "Розпізнавання Apple вимкнено або ця мова недоступна. Увімкніть Системні параметри → Клавіатура → Диктування й додайте мову.",
+  voiceMacPrivacy:
+    "Mac · Vosk розпізнає мовлення на цьому Mac, без інтернету. Mac · Apple працює на цьому Mac, якщо мова це підтримує; інакше Apple може обробляти звук на своїх серверах. teleo. не зберігає звук або розпізнані фрази.",
   voicePhoneSetup: "Налаштувати",
   voicePhoneTap: "Увімкнути",
   voicePhoneResume: "Продовжити",
@@ -612,7 +631,6 @@ export const uk: Record<Key, string> = {
     "Текст доступний лише авторизованому телефону. Керування працює й без перегляду тексту.",
   previewTooLarge:
     "Цей текст завеликий для перегляду на пульті. Читання й керування доступні.",
-  skip: "Пропустити",
   currentScript: "Поточний текст",
   chooseScript: "Оберіть текст",
   workspaceMode: "Режим роботи",
@@ -846,6 +864,16 @@ export const ru: Record<Key, string> = {
   voiceSource: "Источник микрофона",
   voiceLocal: "Это устройство",
   voicePhone: "Микрофон iPhone",
+  voiceAppleEngine: "Mac · Apple",
+  voiceVoskEngine: "Mac · Vosk",
+  voiceVoskLanguage:
+    "В этой тестовой версии Vosk понимает только русский. Для этого текста выберите Mac · Apple.",
+  voiceMacPermission:
+    "Разрешите teleo. микрофон и распознавание речи: Системные настройки → Конфиденциальность и безопасность, затем попробуйте снова.",
+  voiceMacDictation:
+    "Распознавание Apple выключено или этот язык недоступен. Включите Системные настройки → Клавиатура → Диктовка и добавьте язык или выберите Mac · Vosk для русского.",
+  voiceMacPrivacy:
+    "Mac · Vosk распознаёт речь на этом Mac, без интернета. Mac · Apple работает на этом Mac, если язык это поддерживает; иначе Apple может обрабатывать звук на своих серверах. teleo. не хранит звук или распознанные фразы.",
   voicePhoneSetup: "Настроить",
   voicePhoneTap: "Включить",
   voicePhoneResume: "Продолжить",
@@ -1034,7 +1062,6 @@ export const ru: Record<Key, string> = {
     "Текст доступен только авторизованному телефону. Управление работает и без просмотра текста.",
   previewTooLarge:
     "Этот текст слишком большой для просмотра на пульте. Чтение и управление доступны.",
-  skip: "Пропустить",
   currentScript: "Текущий текст",
   chooseScript: "Выберите текст",
   workspaceMode: "Режим работы",

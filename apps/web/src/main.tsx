@@ -4,7 +4,6 @@ import type {
   QuickSendAck,
 } from "../../../packages/protocol/quick-send";
 import React, {
-  useCallback,
   useEffect,
   useMemo,
   useLayoutEffect,
@@ -52,7 +51,6 @@ import { EditorTools, FindBar } from "./EditorTools";
 import { ImportFileError, importTitle, readTextFile } from "./import-file";
 import { version as appVersion } from "../../../package.json";
 import { LibraryPanel, type LibraryAction } from "./LibraryPanel";
-import { Intro, introNeeded } from "./Intro";
 import { Tour, tourNeeded } from "./Tour";
 import { Icon, IconButton, Sheet, type IconName } from "./ui";
 import { TeleoSelect, Popover } from "./menus";
@@ -77,6 +75,12 @@ import {
   type VoiceError,
   type VoiceStatus,
 } from "./voice-follow";
+import {
+  macEngine,
+  macSpeechAvailable,
+  setMacEngine,
+  type MacEngine,
+} from "./native-speech";
 import { speechLanguage } from "../../../packages/protocol/speech-follow";
 import { r400Keys, r400Shortcut, bindReaderKeyboard, R400Hold } from "./r400";
 import { readerShortcut } from "./reader-keyboard";
@@ -117,7 +121,6 @@ function App() {
   const [reviewText, setReviewText] = useState(false);
   const transferResults = useRef(new Map<string, QuickSendAck>());
   const transferBusy = useRef(new Set<string>());
-  const [intro, setIntro] = useState(introNeeded);
   const [libraryOpen, setLibraryOpen] = useState(() => innerWidth > 900);
   const [lastReadScript, setLastReadScript] = useState(
     () => localGet("teleo.lastReadScript") || "",
@@ -170,14 +173,6 @@ function App() {
     [letterSpacing],
   );
 
-  const finishIntro = useCallback(() => {
-    setIntro(false);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>("header button:not([disabled])")
-        ?.focus(),
-    );
-  }, []);
   const [panel, setPanel] = useState<"library" | "editor" | "settings">(
     "library",
   );
@@ -257,6 +252,8 @@ function App() {
     [voiceLanguage],
   );
   const [voiceSource, setVoiceSource] = useState<"local" | "phone">("local");
+  /** teleo. for Mac: which recognizer listens. */
+  const [voiceEngine, setVoiceEngine] = useState<MacEngine>(macEngine);
   const [phoneVoiceOffer, setPhoneVoiceOffer] = useState<VoiceOffer | null>(
     null,
   );
@@ -416,14 +413,14 @@ function App() {
   const tourChecked = useRef(false);
   const tourOpenedReader = useRef(false);
   useEffect(() => {
-    if (intro || !libraryLoaded || !current || route !== "/studio") return;
+    if (!libraryLoaded || !current || route !== "/studio") return;
     if (reading || tourChecked.current) return;
     tourChecked.current = true;
     if (!tourNeeded()) return;
-    // Let the workspace settle after the brand intro before pointing at it.
+    // Let the workspace settle before pointing at it.
     const timer = setTimeout(() => setTour(true), 700);
     return () => clearTimeout(timer);
-  }, [intro, libraryLoaded, current, route, reading]);
+  }, [libraryLoaded, current, route, reading]);
   const wordCount = useMemo(
     () => current?.body.trim().split(/\s+/u).filter(Boolean).length || 0,
     [current?.body],
@@ -750,13 +747,27 @@ function App() {
     <TeleoSelect
       label={t("voiceSource")}
       className="voice-source-picker"
-      value={voiceSource}
+      value={
+        voiceSource === "local" && macSpeechAvailable()
+          ? voiceEngine
+          : voiceSource
+      }
       onChange={(value) => {
         stopVoice();
+        setVoiceError(null);
+        if (value === "apple" || value === "vosk") {
+          setMacEngine(value);
+          setVoiceEngine(value);
+        }
         setVoiceSource(value === "phone" ? "phone" : "local");
       }}
       options={[
-        { value: "local", label: t("voiceLocal") },
+        ...(macSpeechAvailable()
+          ? [
+              { value: "apple", label: t("voiceAppleEngine") },
+              { value: "vosk", label: t("voiceVoskEngine") },
+            ]
+          : [{ value: "local", label: t("voiceLocal") }]),
         {
           value: "phone",
           label: t("voicePhone"),
@@ -1287,7 +1298,7 @@ function App() {
   }, [learn, testing]);
   readerKey.current = (e: KeyboardEvent) => {
     if (!["PageUp", "PageDown"].includes(e.code)) r400Hold.current.stop();
-    if (((intro || settingsOpen) && !learn && !testing) || e.defaultPrevented) {
+    if ((settingsOpen && !learn && !testing) || e.defaultPrevented) {
       r400Hold.current.stop();
       return;
     }
@@ -2249,7 +2260,9 @@ function App() {
             />
           </label>
         )}
-        <p className="voice-privacy">{t("voicePrivacy")}</p>
+        <p className="voice-privacy">
+          {t(macSpeechAvailable() ? "voiceMacPrivacy" : "voicePrivacy")}
+        </p>
       </details>
       <details>
         <summary>{t("physical")}</summary>
@@ -2513,8 +2526,6 @@ function App() {
           " theme-" +
           theme
         }
-        inert={intro}
-        aria-hidden={intro || undefined}
       >
         {route !== "/remote" && (
           <header className={route === "/studio" ? "topbar" : undefined}>
@@ -3378,7 +3389,6 @@ function App() {
           />
         )}
       </div>
-      {intro && <Intro skipLabel={t("skip")} onDone={finishIntro} />}
     </>
   );
 }
@@ -3406,5 +3416,10 @@ reactRoot.render(
     </main>
   ),
 );
-if (import.meta.env.PROD && "serviceWorker" in navigator)
+// The Mac app carries the page inside itself and needs no offline copy.
+if (
+  import.meta.env.PROD &&
+  !import.meta.env.VITE_DESKTOP &&
+  "serviceWorker" in navigator
+)
   navigator.serviceWorker.register("/sw.js").catch(() => {});

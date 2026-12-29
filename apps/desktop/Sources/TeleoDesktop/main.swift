@@ -1,13 +1,14 @@
-// teleo. for Mac — a thin native shell around https://teleo.cc.
-// The web app is shown exactly as it is; this file only adds what a Mac app
-// needs: a window, menus, file open/save panels, microphone permission,
-// keeping the screen awake while reading, and fast, flash-free launches.
+// teleo. for Mac. The studio and Reader are the same as on teleo.cc and are
+// carried inside the app (Resources/app.html); recognition is native, see
+// Speech.swift. This file adds the window, menus, file panels, permissions
+// and keeping the screen awake while reading.
 
 import AppKit
 import IOKit.pwr_mgt
 import WebKit
 
 let homeHost = "teleo.cc"
+/// The page inside the app runs under this address, so the phone remote works.
 let startURL = URL(string: "https://teleo.cc/studio")!
 
 // MARK: - Page bridge
@@ -77,23 +78,23 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     private let awake = Awake()
     private var themeObservation: NSKeyValueObservation?
     private var revealed = false
-    private var offlineView: NSView?
+    /// The next navigation is our own page, not a click.
+    private var openingPage = false
+    let speech = SpeechService()
+    private(set) var selfTest: SelfTest?
 
     static let lightBackground = NSColor(srgbRed: 0xF5 / 255, green: 0xF5 / 255, blue: 0xF7 / 255, alpha: 1)
 
     override init() {
         let config = WKWebViewConfiguration()
-        // Persistent store: the library (IndexedDB), settings and the offline
-        // cache survive restarts, and later launches open from cache.
+        // Persistent store: the library (IndexedDB) and settings survive restarts.
         config.websiteDataStore = .default()
-        config.limitsNavigationsToAppBoundDomains = true  // enables the service worker
         config.suppressesIncrementalRendering = false
         config.mediaTypesRequiringUserActionForPlayback = []
         config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 teleo.mac"
         let prefs = config.preferences
         prefs.isElementFullscreenEnabled = true
         prefs.javaScriptCanOpenWindowsAutomatically = false
-        prefs.isFraudulentWebsiteWarningEnabled = false  // one less network lookup per load
         config.defaultWebpagePreferences.allowsContentJavaScript = true
 
         let controller = WKUserContentController()
@@ -126,6 +127,10 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         super.init()
 
         controller.add(WeakHandler(self), name: "teleoWake")
+        controller.add(WeakHandler(self), name: "teleoSpeech")
+        speech.emit = { [weak self] id, type, detail in
+            MainActor.assumeIsolated { self?.tellPage(id, type, detail) }
+        }
         webView.navigationDelegate = self
         webView.uiDelegate = self
         window.delegate = self
@@ -142,7 +147,8 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             }
         }
 
-        webView.load(URLRequest(url: startURL, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 20))
+        selfTest = SelfTest(browser: self)
+        open(selfTest?.address ?? startURL)
         // Show the window as soon as the first frame is ready (or after a short
         // safety delay), so there is never a blank white window.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.reveal() }
@@ -153,6 +159,31 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         revealed = true
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: Page
+
+    private static let page: String? = Bundle.main.url(forResource: "app", withExtension: "html")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    /// Shows the page carried in the app; no internet needed.
+    func open(_ url: URL) {
+        speech.stop()
+        guard let html = Self.page else {
+            webView.loadHTMLString("<p>teleo. is damaged: app.html is missing.</p>", baseURL: nil)
+            return
+        }
+        openingPage = true
+        webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: html)
+    }
+
+    func reload() { open(webView.url.flatMap { isHome($0) && $0.scheme == "https" ? $0 : nil } ?? startURL) }
+
+    private func tellPage(_ id: Int, _ type: String, _ detail: String) {
+        guard let data = try? JSONEncoder().encode([type, detail]),
+            let arguments = String(data: data, encoding: .utf8)
+        else { return }
+        webView.evaluateJavaScript("window.__teleoSpeech?.(\(id), ...\(arguments))")
     }
 
     // MARK: Navigation
@@ -174,6 +205,15 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
             decisionHandler(.cancel)
             return
         }
+        // Links to teleo. pages and reloads show the page in the app, never the site.
+        if let url = action.request.url, url.scheme == "https", action.targetFrame?.isMainFrame == true {
+            guard openingPage else {
+                decisionHandler(.cancel)
+                open(url)
+                return
+            }
+            openingPage = false
+        }
         decisionHandler(.allow)
     }
 
@@ -192,23 +232,13 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         download.delegate = self
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        hideOffline()
-    }
-
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         reveal()
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        let code = (error as NSError).code
-        if code == NSURLErrorCancelled || code == 102 /* frame load interrupted (download) */ { return }
-        showOffline()
-        reveal()
+        selfTest?.pageLoaded()
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()  // recover silently if WebKit's page process is killed
+        reload()  // recover silently if WebKit's page process is killed
     }
 
     // target="_blank" links: external ones open in the default browser.
@@ -217,7 +247,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         for action: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         if let url = action.request.url {
-            if isHome(url) { webView.load(action.request) } else { NSWorkspace.shared.open(url) }
+            if isHome(url) { open(url) } else { NSWorkspace.shared.open(url) }
         }
         return nil
     }
@@ -288,62 +318,19 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     // MARK: Wake lock bridge
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "teleoWake" else { return }
-        awake.set((message.body as? Bool) ?? false)
-    }
-
-    // MARK: Offline screen (first launch without internet only)
-
-    private func showOffline() {
-        guard offlineView == nil else { return }
-        let ru = Locale.preferredLanguages.first?.hasPrefix("ru") == true
-        let uk = Locale.preferredLanguages.first?.hasPrefix("uk") == true
-        let title = ru ? "Нет подключения к интернету" : uk ? "Немає підключення до інтернету" : "No internet connection"
-        let hint = ru ? "teleo. нужно один раз открыть онлайн — потом работает и без сети."
-            : uk ? "teleo. потрібно один раз відкрити онлайн — потім працює й без мережі."
-            : "Open teleo. online once — after that it also works offline."
-        let retry = ru ? "Повторить" : uk ? "Повторити" : "Try again"
-
-        let container = NSView()
-        container.wantsLayer = true
-        container.layer?.backgroundColor = Self.lightBackground.cgColor
-        let titleLabel = NSTextField(labelWithString: title)
-        titleLabel.font = .systemFont(ofSize: 20, weight: .semibold)
-        let hintLabel = NSTextField(wrappingLabelWithString: hint)
-        hintLabel.alignment = .center
-        hintLabel.textColor = .secondaryLabelColor
-        hintLabel.preferredMaxLayoutWidth = 320
-        let button = NSButton(title: retry, target: self, action: #selector(retryLoad))
-        button.bezelStyle = .rounded
-        button.keyEquivalent = "\r"
-        let stack = NSStackView(views: [titleLabel, hintLabel, button])
-        stack.orientation = .vertical
-        stack.spacing = 12
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-        ])
-        container.frame = webView.bounds
-        container.autoresizingMask = [.width, .height]
-        webView.addSubview(container)
-        offlineView = container
-    }
-
-    private func hideOffline() {
-        offlineView?.removeFromSuperview()
-        offlineView = nil
-    }
-
-    @objc func retryLoad() {
-        webView.load(URLRequest(url: startURL))
+        guard message.frameInfo.isMainFrame else { return }
+        if message.name == "teleoWake" {
+            awake.set((message.body as? Bool) ?? false)
+        } else if message.name == "teleoSpeech", let request = message.body as? [String: Any] {
+            speech.handle(request)
+        }
     }
 
     // MARK: Window
 
     func windowWillClose(_ notification: Notification) {
         awake.set(false)
+        speech.stop()
     }
 }
 
@@ -374,8 +361,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    @objc func reload() { browser.webView.reload() }
-    @objc func goHome() { browser.webView.load(URLRequest(url: startURL)) }
+    @objc func reload() { browser.reload() }
+    @objc func goHome() { browser.open(startURL) }
+    /// For feedback on recognition: which recognizer ran and its errors, never the words.
+    @objc func copyVoiceReport() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let system = ProcessInfo.processInfo.operatingSystemVersionString
+        let report = """
+            teleo. \(info["CFBundleShortVersionString"] ?? "") (\(info["CFBundleVersion"] ?? "")), macOS \(system)
+            \(browser.speech.history.isEmpty ? "Voice follow has not been used yet." : browser.speech.history)
+            """
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report, forType: .string)
+    }
     @objc func openSite() { NSWorkspace.shared.open(URL(string: "https://teleo.cc/help")!) }
 
     private func makeMenu() -> NSMenu {
@@ -422,6 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let help = NSMenu(title: "Help")
         help.addItem(withTitle: "teleo. Help", action: #selector(openSite), keyEquivalent: "?").target = self
+        help.addItem(withTitle: "Copy Voice Report", action: #selector(copyVoiceReport), keyEquivalent: "").target = self
         main.addItem(withTitle: "Help", action: nil, keyEquivalent: "").submenu = help
         NSApp.helpMenu = help
 

@@ -27,3 +27,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Vosk Russian model and sherpa-onnx (Mac app)
+
+The Mac app contains the Vosk small streaming Russian model (`vosk-model-small-streaming-ru`, Alpha Cephei, https://huggingface.co/alphacep/vosk-model-small-streaming-ru) and runs it with sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx). Both are licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0. sherpa-onnx includes ONNX Runtime (Microsoft, MIT License), OpenFst and Kaldi components (Apache License 2.0), SentencePiece-compatible code (Apache License 2.0), KISS FFT (BSD 3-Clause) and utf8proc (MIT License).
+
+The build uses the sherpa-onnx package without speech synthesis, so it contains no espeak-ng (GPL).

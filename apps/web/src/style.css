@@ -970,70 +970,6 @@ output {
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 30;
 }
-/* Intro #1: letters fall in columns; "teleo." is snatched out of the rain. */
-.brand-intro {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  background: #0a0a0b;
-  color: #f5f5f7;
-  color-scheme: dark;
-  opacity: 1;
-  transition: opacity 0.3s ease;
-}
-.brand-intro.leaving {
-  opacity: 0;
-  pointer-events: none;
-}
-.intro-rain {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.intro-wordmark {
-  position: relative;
-  display: inline-block;
-  font-size: clamp(78px, 12vw, 164px);
-  font-weight: 650;
-  letter-spacing: -0.08em;
-  line-height: 1;
-}
-/* Each letter appears when its flying copy lands on it. */
-.intro-static > span {
-  visibility: hidden;
-  text-shadow: 0 0 10px #ffffff8c;
-}
-.intro-static > span[data-landed],
-.intro-wordmark.resolved .intro-static > span {
-  visibility: visible;
-}
-.intro-skip {
-  position: absolute;
-  left: 50%;
-  bottom: max(28px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  min-width: 150px;
-  background: #16161899;
-  border-color: #ffffff26;
-  color: #f5f5f7;
-  font-size: 12px;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-.intro-skip:hover {
-  background: #222225cc;
-}
-.intro-skip:active {
-  transform: translateX(-50%) scale(0.96);
-}
-.intro-skip:focus-visible {
-  outline: 1px solid #ffffff80;
-  outline-offset: 3px;
-}
 @keyframes panel-in {
   from {
     opacity: 0;
@@ -1474,9 +1410,6 @@ output {
   .remote-buttons {
     min-height: 220px;
   }
-  .intro-skip {
-    bottom: max(24px, env(safe-area-inset-bottom));
-  }
   @keyframes sheet-up {
     from {
       opacity: 0;
@@ -1611,10 +1544,6 @@ output {
 }
 .immersive .reader-top > select {
   display: block;
-}
-.intro-wordmark {
-  font-weight: 600;
-  letter-spacing: -0.055em;
 }
 @media (max-width: 600px) {
   .reader-controls .icon-button {
@@ -2586,9 +2515,6 @@ input[type="checkbox"] {
 }
 .empty-mark {
   letter-spacing: -0.065em;
-}
-.intro-wordmark {
-  letter-spacing: -0.06em;
 }
 .editor input[aria-label],
 .editor textarea {

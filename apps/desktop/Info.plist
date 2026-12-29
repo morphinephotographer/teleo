@@ -13,11 +13,11 @@
 	<key>CFBundleExecutable</key>
 	<string>teleo</string>
 	<key>CFBundleIdentifier</key>
-	<string>cc.teleo.desktop</string>
+	<string>__BUNDLE_ID__</string>
 	<key>CFBundleName</key>
-	<string>teleo.</string>
+	<string>__NAME__</string>
 	<key>CFBundleDisplayName</key>
-	<string>teleo.</string>
+	<string>__NAME__</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
@@ -40,9 +40,5 @@
 	<string>teleo. listens to your voice so the text can follow you while you read.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>teleo. recognises your speech so the text can follow you while you read.</string>
-	<key>WKAppBoundDomains</key>
-	<array>
-		<string>teleo.cc</string>
-	</array>
 </dict>
 </plist>

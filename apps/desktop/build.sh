@@ -1,16 +1,26 @@
 #!/bin/bash
 # Builds teleo..app (universal: Apple silicon + Intel) and an installer DMG.
-# Usage: apps/desktop/build.sh            → apps/desktop/dist/teleo-<version>.dmg
+# Needs `npm ci` in the repository first (the page inside the app is built from apps/web).
+# Usage: apps/desktop/build.sh                     → apps/desktop/dist/teleo-<version>.dmg
+#        TELEO_CHANNEL=test apps/desktop/build.sh  → teleo-test-<version>.dmg, installs beside teleo.
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd ../.. && pwd)"
 VERSION="$(node -p "require('$ROOT/package.json').version" 2>/dev/null || echo 1.0.0)"
 BUILD="$(date +%Y%m%d%H%M)"
 OUT="dist"
-APP="$OUT/teleo..app"
+if [ "${TELEO_CHANNEL:-}" = test ]; then
+  NAME="teleo. test"; BUNDLE_ID="cc.teleo.desktop.test"; FILE="teleo-test-$VERSION"
+else
+  NAME="teleo."; BUNDLE_ID="cc.teleo.desktop"; FILE="teleo-$VERSION"
+fi
+APP="$OUT/$NAME.app"
 ICON_SRC="$ROOT/apps/web/public/mac-icons/teleo_white_matte_fullbleed_v1-1024.png"
 
 rm -rf "$OUT" && mkdir -p "$OUT"
+
+echo "▸ Vosk"
+bash scripts/fetch-vosk.sh
 
 echo "▸ Compiling (release, universal)"
 swift build -c release --arch arm64 --arch x86_64
@@ -20,8 +30,16 @@ echo "▸ Assembling bundle"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/teleo"
 strip -x "$APP/Contents/MacOS/teleo" || true
-sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Info.plist > "$APP/Contents/Info.plist"
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__NAME__/$NAME/" \
+  -e "s/__BUNDLE_ID__/$BUNDLE_ID/" Info.plist > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+
+echo "▸ Page and speech model"
+node scripts/build-page.mjs "$APP/Contents/Resources/app.html"
+mkdir -p "$APP/Contents/Resources/vosk-ru"
+cp Vendor/vosk-ru/{encoder.int8.onnx,decoder.onnx,joiner.int8.onnx,tokens.txt} "$APP/Contents/Resources/vosk-ru/"
+cp Resources/vosk-ru-bpe.vocab "$APP/Contents/Resources/"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/"
 
 echo "▸ App icon"
 ICONSET="$OUT/AppIcon.iconset"
@@ -45,9 +63,9 @@ STAGE="$OUT/dmg"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-DMG="$OUT/teleo-$VERSION.dmg"
-hdiutil create -volname "teleo." -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$DMG" >/dev/null
+DMG="$OUT/$FILE.dmg"
+hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$DMG" >/dev/null
 rm -rf "$STAGE"
-( cd "$OUT" && ditto -c -k --keepParent "teleo..app" "teleo-$VERSION-app.zip" )
+( cd "$OUT" && ditto -c -k --keepParent "$NAME.app" "$FILE-app.zip" )
 ls -lh "$OUT"
 echo "✓ $DMG"

@@ -1,4 +1,5 @@
 import { SpeechFollower } from "../../../packages/protocol/speech-follow";
+import { macSpeechAvailable, NativeRecognition } from "./native-speech";
 
 /** Minimal Web Speech API surface (not in TypeScript's DOM lib as a constructor). */
 type RecognitionResult = ArrayLike<{ transcript: string }> & {
@@ -10,10 +11,14 @@ interface Recognition {
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
+  /** teleo. for Mac only: words of the script to expect. */
+  context?: { text: string; position: number } | null;
   onresult:
     | ((event: {
         results: RecognitionResultList;
         resultIndex?: number;
+        /** teleo. for Mac only: this transcript does not continue the last one. */
+        restart?: boolean;
       }) => void)
     | null;
   onerror: ((event: { error: string; message?: string }) => void) | null;
@@ -35,9 +40,20 @@ export type VoiceError =
   | "voiceFailed"
   | "voicePaused"
   | "voiceNoAudio"
-  | "voicePhoneDisconnected";
+  | "voicePhoneDisconnected"
+  | "voiceVoskLanguage"
+  | "voiceMacPermission"
+  | "voiceMacDictation";
+
+/** Errors only teleo. for Mac reports: they end listening with their own advice. */
+const macErrors: Record<string, VoiceError> = {
+  "mac-vosk-language": "voiceVoskLanguage",
+  "mac-permission": "voiceMacPermission",
+  "mac-dictation": "voiceMacDictation",
+};
 
 function recognitionConstructor(): RecognitionConstructor | undefined {
+  if (macSpeechAvailable()) return NativeRecognition;
   const w = window as unknown as {
     SpeechRecognition?: RecognitionConstructor;
     webkitSpeechRecognition?: RecognitionConstructor;
@@ -334,6 +350,11 @@ export class VoiceFollow {
     recognition.continuous = this.continuous;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
+    if (recognition instanceof NativeRecognition)
+      recognition.context = {
+        text: this.follower.text,
+        position: this.follower.position,
+      };
     const session = ++this.sessions;
     recognition.onstart = () => {
       if (this.recognition !== recognition) return;
@@ -356,6 +377,10 @@ export class VoiceFollow {
       this.captureErrors = 0;
       // Safari can drop what it heard earlier in a session; a transcript that
       // no longer continues the last one starts a new stretch of speech.
+      if (event.restart) {
+        this.follower.restart();
+        this.lastTranscript = "";
+      }
       const last = this.lastTranscript;
       let restarted = !last;
       if (
@@ -391,6 +416,7 @@ export class VoiceFollow {
       this.log(
         `#${session} error ${error}${event.message ? ` (${event.message})` : ""}`,
       );
+      if (macErrors[error]) return this.fail(macErrors[error]);
       // Normal pauses and our own restarts: the session ends and reopens.
       if (error === "no-speech" || error === "aborted") return;
       // A brief network loss: the session ends and reopens.

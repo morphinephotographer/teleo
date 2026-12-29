@@ -18,3 +18,7 @@ test-results/
 .staging-dry-run/
 
 .production-dry-run/
+
+# Downloaded by apps/desktop/scripts/fetch-vosk.sh
+apps/desktop/Vendor/
+apps/desktop/Sources/CSherpaOnnx/include/c-api.h

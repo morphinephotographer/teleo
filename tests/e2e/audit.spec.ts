@@ -3,45 +3,6 @@ import { test, expect, type Page } from "@playwright/test";
 import { remoteValue, chooseSelect } from "./helpers";
 import { dictionaries } from "../../apps/web/src/i18n";
 const t = dictionaries.en;
-for (const locale of ["en", "uk", "ru"])
-  test(`${locale}: complete final wordmark survives disabled CSS animations`, async ({
-    page,
-  }, info) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.clock.install();
-    await page.goto("/studio?lang=" + locale);
-    await expect(
-      page.getByRole("dialog", { name: "teleo.", exact: true }),
-    ).toBeVisible();
-    await page.clock.runFor(4500); // the last letter has landed
-    const word = page.locator(".intro-static");
-    await expect(word).toHaveText("teleo.");
-    await expect(word).toBeVisible();
-    const box = (await word.boundingBox())!;
-    expect(box.width).toBeGreaterThan(120);
-    await page.screenshot({
-      path: `docs/screenshots/audit-${info.project.name}-${locale}-intro.png`,
-    });
-    await page.clock.runFor(1000);
-    await expect(page.locator(".brand-intro")).toHaveCount(0);
-    await expect(page.locator(".app-shell")).not.toHaveAttribute("inert", "");
-    if (!(await page.locator(".empty-mark").isVisible()))
-      await page
-        .locator(".library")
-        .getByRole("button", {
-          name: dictionaries[locale as keyof typeof dictionaries].closeLibrary,
-          exact: true,
-        })
-        .click();
-    await expect(page.locator(".empty-mark")).toHaveText("teleo.");
-    await expect(page.locator(".empty-mark")).toBeVisible();
-    if (locale === "ru")
-      await page.screenshot({
-        path: `docs/screenshots/audit-${info.project.name}-empty-logo.png`,
-      });
-    await page.reload();
-    await expect(page.locator(".brand-intro")).toHaveCount(0);
-  });
 async function create(
   page: Page,
   title = "Audit script",

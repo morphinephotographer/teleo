@@ -1,0 +1,67 @@
+name: Mac app (test build)
+
+# Builds "teleo. test", which installs beside the released app. Publishes nothing.
+on:
+  push:
+    branches: [mac-native-voice]
+    paths-ignore: ["docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      TELEO_CHANNEL: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build app and DMG
+        run: |
+          swift --version
+          set -o pipefail
+          bash apps/desktop/build.sh 2>&1 | tee build.log
+      - name: Check the app with Vosk
+        run: |
+          mkdir -p check
+          cp apps/desktop/Vendor/vosk-ru/test_wavs/1.wav check/voice.wav
+          export TELEO_SELFTEST="$PWD/check" TELEO_SELFTEST_AUDIO="$PWD/check/voice.wav" TELEO_SELFTEST_ENGINE=vosk
+          export TELEO_SELFTEST_TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
+          "apps/desktop/dist/teleo. test.app/Contents/MacOS/teleo" 2>&1 | tee check/app-vosk.log & PID=$!
+          for i in $(seq 90); do [ -f check/result-vosk.json ] && break; sleep 1; done
+          cat check/result-vosk.json
+          grep -q "про себя" check/result-vosk.json
+          ! grep -q "второе предложение.*\"$" <(grep '"read"' check/result-vosk.json)
+      - name: Try Apple recognition (informative)
+        if: always()
+        continue-on-error: true
+        run: |
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','cc.teleo.desktop.test',0,2,3,1,'UNUSED',0);" || true
+          done
+          sudo killall tccd || true
+          export TELEO_SELFTEST="$PWD/check" TELEO_SELFTEST_AUDIO="$PWD/check/voice.wav" TELEO_SELFTEST_ENGINE=apple TELEO_SELFTEST_SECONDS=20
+          export TELEO_SELFTEST_TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
+          "apps/desktop/dist/teleo. test.app/Contents/MacOS/teleo" > check/app-apple.log 2>&1 & PID=$!
+          for i in $(seq 90); do [ -f check/result-apple.json ] && break; sleep 1; done
+          screencapture -x check/screen.png || true
+          kill $PID 2>/dev/null || true
+          cat check/result-apple.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: |
+            check/*
+            build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teleo-test-mac
+          path: apps/desktop/dist/*.dmg

@@ -16,12 +16,9 @@ import { Icon } from "./ui";
  */
 export const tourKey = "teleo.tour.v140";
 
+/** Nothing opens by itself at launch: the tour starts from Settings. Tests can still ask for it. */
 export function tourNeeded() {
-  const value = localGet(tourKey);
-  if (value === "done") return false;
-  // Automated browsers only see the tour when a test opts in.
-  if (navigator.webdriver && value !== "force") return false;
-  return true;
+  return localGet(tourKey) === "force";
 }
 export function markTourDone() {
   localSet(tourKey, "done");
