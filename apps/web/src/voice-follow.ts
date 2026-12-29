@@ -409,6 +409,7 @@ export class VoiceFollow {
       const before = this.follower.position;
       const after = this.follower.match(transcript, performance.now());
       if (after !== before) this.onPosition(after);
+      if (recognition instanceof NativeRecognition) recognition.follow(after);
     };
     recognition.onerror = (event) => {
       if (this.recognition !== recognition) return;

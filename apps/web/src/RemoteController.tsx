@@ -487,7 +487,7 @@ export function RemoteController({
     <div className="remote-empty remote-reconnect">
       <Icon name="monitor" />
       <h2>{t(lost ? "connectionLost" : "pairHelp")}</h2>
-      <p role="status">{t(status || "pairHelp")}</p>
+      <p role="status">{status && t(status)}</p>
       {lost && (
         <button
           type="button"

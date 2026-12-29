@@ -13,6 +13,8 @@ final class SelfTest {
     private let name: String
     private let text: String
     private let seconds: Double
+    /// Time to study the script before Read is pressed.
+    private let pause: Double
     private var step = 0
     let address = URL(string: "https://teleo.cc/studio?lang=en")!
 
@@ -26,6 +28,7 @@ final class SelfTest {
         self.text = text
         engine = environment["TELEO_SELFTEST_ENGINE"] ?? "vosk"
         seconds = Double(environment["TELEO_SELFTEST_SECONDS"] ?? "") ?? 12
+        pause = Double(environment["TELEO_SELFTEST_WAIT"] ?? "") ?? 4
         if audio != "microphone" { browser.speech.recording = URL(fileURLWithPath: audio) }
         name = environment["TELEO_SELFTEST_NAME"] ?? engine
         try? FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true)
@@ -81,11 +84,12 @@ final class SelfTest {
             """
             const area = await until(() => document.querySelector('.editor textarea'), 'editor after reload');
             await until(() => area.value === text, 'saved script');
+            await wait(pause * 1000);
             const dialogs = document.querySelectorAll('[role=dialog]').length;
             (await until(() => button('Read'), 'Read')).click();
             (await until(() => button('Follow my voice'), 'microphone')).click();
             return { dialogs, source: document.querySelector('.reader-top .voice-source-picker')?.textContent };
-            """, ["text": text])
+            """, ["text": text, "pause": pause])
         try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         let after = try await run(
             """

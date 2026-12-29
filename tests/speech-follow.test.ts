@@ -327,3 +327,18 @@ describe("voice follow stays put while reading normally", () => {
     expect(f.position).toBe(text.length);
   });
 });
+
+describe("voice follow from the very first word", () => {
+  const line = "Сьогодні ми говоримо про нові можливості які допоможуть";
+  const text = `Абзац 1. ${line}. Абзац 2. ${line}.`;
+  it("follows a one-piece phrase whose first words were not heard", () => {
+    const f = new SpeechFollower(text);
+    f.match("сьогодні ми говоримо про нові можливості", 1000);
+    expect(f.position).toBe(at(text, "які"));
+  });
+  it("ignores a one-piece phrase that is not in the script", () => {
+    const f = new SpeechFollower(text);
+    f.match("зачекайте хвилинку я зараз повернуся", 1000);
+    expect(f.position).toBe(0);
+  });
+});

@@ -38,11 +38,12 @@ jobs:
           mkdir -p check
           cp apps/desktop/Vendor/vosk-ru/test_wavs/1.wav check/voice.wav
           export TELEO_SELFTEST="$PWD/check" TELEO_SELFTEST_AUDIO="$PWD/check/voice.wav" TELEO_SELFTEST_ENGINE=vosk
-          export TELEO_SELFTEST_TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
+          export TELEO_SELFTEST_TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал. Осталось 25%."
           "apps/desktop/dist/teleo. test.app/Contents/MacOS/teleo" 2>&1 | tee check/app-vosk.log & PID=$!
           for i in $(seq 90); do [ -f check/result-vosk.json ] && break; sleep 1; done
           cat check/result-vosk.json
           grep -q "про себя" check/result-vosk.json
+          grep -q "vosk learned the script: 5 phrases" check/result-vosk.json
           ! grep -q "второе предложение.*\"$" <(grep '"read"' check/result-vosk.json)
       # Started like a user does, so macOS asks on behalf of teleo. itself.
       - name: Try Apple recognition and the microphone (informative)
@@ -58,8 +59,8 @@ jobs:
           TEXT="Родион Потапыч высчитывал каждый новый вершок углубления и давно определил про себя. Это второе предложение, его никто не читал."
           try() { # name engine audio
             open -n --env TELEO_SELFTEST="$PWD/check" --env TELEO_SELFTEST_NAME="$1" --env TELEO_SELFTEST_ENGINE="$2" \
-              --env TELEO_SELFTEST_AUDIO="$3" --env TELEO_SELFTEST_SECONDS=20 --env TELEO_SELFTEST_TEXT="$TEXT" "apps/desktop/dist/teleo. test.app"
-            for i in $(seq 60); do [ -f "check/result-$1.json" ] && break; sleep 1; done
+              --env TELEO_SELFTEST_AUDIO="$3" --env TELEO_SELFTEST_SECONDS=20 --env TELEO_SELFTEST_WAIT="${WAIT:-4}" --env TELEO_SELFTEST_TEXT="$TEXT" "apps/desktop/dist/teleo. test.app"
+            for i in $(seq 100); do [ -f "check/result-$1.json" ] && break; sleep 1; done
             screencapture -x "check/screen-$1.png" || true
             cat "check/result-$1.json" || echo "no result for $1"
             pkill -x teleo || true
@@ -68,6 +69,10 @@ jobs:
           try apple apple "$PWD/check/voice.wav"
           try microphone vosk microphone
           try microphone-apple apple microphone
+          # A script of rare words, which the system learns before reading where it can.
+          TEXT="Zelmira Quandt photographs the Brontewick lighthouse with a Hasselwick lens. This second sentence is never read aloud."
+          say -o check/english.aiff "Zelmira Quandt photographs the Brontewick lighthouse with a Hasselwick lens." || true
+          WAIT=40 try apple-english apple "$PWD/check/english.aiff"
           cp ~/Library/Logs/DiagnosticReports/teleo* check/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()

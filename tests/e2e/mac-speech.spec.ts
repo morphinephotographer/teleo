@@ -72,7 +72,7 @@ test("Mac app: Apple by default, Vosk by choice, script sent as context", async 
   await openReader(page);
   const mic = page.getByRole("button", { name: t.voiceFollow, exact: true });
   await mic.click();
-  const [first] = await sent(page);
+  const first = (await sent(page)).find((m) => m.command === "start")!;
   expect(first).toMatchObject({
     command: "start",
     engine: "apple",
@@ -137,10 +137,39 @@ test("Mac app: a new transcript after 300 words keeps the place", async ({
 }) => {
   await openReader(page);
   await page.getByRole("button", { name: t.voiceFollow, exact: true }).click();
-  const [{ id }] = await sent(page);
+  const { id } = (await sent(page)).find((m) => m.command === "start")!;
   await native(page, id, "start");
   await native(page, id, "final", "сегодня мы поговорим о том как устроен");
   await native(page, id, "final", Array(300).fill("ммм").join(" "));
   await native(page, id, "partial", "свет в портретной");
   await expect.poll(() => read(page)).toMatch(/свет в портретной\s*$/);
+});
+
+test("Mac app: the script is studied before reading and followed while reading", async ({
+  page,
+}) => {
+  await openReader(page);
+  await expect
+    .poll(async () =>
+      (await sent(page)).filter((m) => m.command === "prepare").at(-1),
+    )
+    .toMatchObject({ engine: "apple", lang: "ru-RU", text });
+  await page.getByRole("button", { name: t.voiceFollow, exact: true }).click();
+  const start = (await sent(page)).find((m) => m.command === "start")!;
+  // Reading starts at the first word: nothing is dimmed before it is said.
+  expect(start.position).toBe(0);
+  await native(page, start.id, "start");
+  expect((await read(page)).trim()).toBe("");
+  await native(
+    page,
+    start.id,
+    "partial",
+    text
+      .slice(0, 190)
+      .toLowerCase()
+      .replace(/[^а-яё ]/g, " "),
+  );
+  await expect
+    .poll(async () => (await sent(page)).some((m) => m.command === "position"))
+    .toBe(true);
 });

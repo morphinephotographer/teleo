@@ -67,8 +67,11 @@ export function Popover({
         : align === "center"
           ? r.left + r.width / 2 - popupWidth / 2
           : r.left;
+    // Menus of the top bar end where the bar ends, in line with the page below.
+    const bar = button.closest("header")?.getBoundingClientRect();
+    const right = Math.min(x + w - 12, bar?.right ?? Infinity);
     el.style.left =
-      Math.max(x + 12, Math.min(start, x + w - popupWidth - 12)) + "px";
+      Math.max(x + 12, Math.min(start, right - popupWidth)) + "px";
     el.style.top =
       Math.max(
         y + 12,

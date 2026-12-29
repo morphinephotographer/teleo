@@ -209,8 +209,32 @@ export class SpeechFollower {
     const bothProgressed = Math.min(characterResult, wordResult) > 0;
     const skippedAnnotation = candidate > raw;
     const smallStep = candidate - this.confirmed <= 15;
-    if (bothProgressed || skippedAnnotation || agreed || smallStep)
+    if (
+      bothProgressed ||
+      skippedAnnotation ||
+      agreed ||
+      smallStep ||
+      this.endsWithPhrase(spoken, raw)
+    )
       this.confirmed = candidate;
+  }
+
+  /**
+   * The last spoken words stand in the script right before `offset`. Enough on
+   * its own when a phrase arrives in one piece without the first words, which
+   * a microphone that was still opening did not hear.
+   */
+  private endsWithPhrase(spoken: string, offset: number) {
+    const tail = spoken
+      .split(/\s+/)
+      .map(wordKey)
+      .filter(Boolean)
+      .slice(-RELOCATE_WORDS);
+    return (
+      tail.length === RELOCATE_WORDS &&
+      tail.join("").length >= RELOCATE_LETTERS &&
+      this.findPhrase(tail).some((last) => this.after(last) === offset)
+    );
   }
 
   /**

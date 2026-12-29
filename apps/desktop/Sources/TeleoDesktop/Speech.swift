@@ -37,38 +37,141 @@ struct SpeechScript {
         text.replacingOccurrences(of: "\\[[^\\]]*\\]", with: ". ", options: .regularExpression)
     }
 
-    /// The next distinct longer words, for Apple's contextualStrings.
-    var upcomingWords: [String] {
-        let units = Array(text.utf16.dropFirst(max(0, position)).prefix(6000))
-        let ahead = Self.spoken(String(decoding: units, as: UTF16.self))
-        var seen = Set<String>(), words: [String] = []
-        for part in ahead.split(whereSeparator: { !$0.isLetter && !$0.isNumber }) where part.count >= 5 {
-            let word = part.lowercased()
-            if seen.insert(word).inserted { words.append(word) }
-            if words.count == 100 { break }
-        }
-        return words
+    /// Phrases without punctuation, in reading order.
+    private static func phrases(of text: String) -> [[Substring]] {
+        spoken(text).split(whereSeparator: { ".,!?:;…\n\r—–()«»\"/".contains($0) })
+            .map { $0.split(whereSeparator: \.isWhitespace) }
+            .filter { !$0.isEmpty }
     }
 
-    /// Phrases of the script as Vosk hotwords, "phrase one/phrase two". The model knows а–я only.
-    var russianPhrases: String {
-        let text = Self.spoken(self.text).precomposedStringWithCanonicalMapping.lowercased()
-            .replacingOccurrences(of: "ё", with: "е")
-        var phrases: [String] = []
-        for phrase in text.split(whereSeparator: { ".,!?:;…\n\r—–()«»\"/".contains($0) }) {
-            let words = phrase.split(whereSeparator: { !("а"..."я").contains($0) })
-            if !words.isEmpty { phrases.append(words.joined(separator: " ")) }
-            if phrases.count == 3000 { break }
+    /// What comes next in short pieces and single longer words, for Apple's contextualStrings
+    /// (the system reads up to 100 of them).
+    func upcoming(from position: Int) -> [String] {
+        let units = Array(text.utf16.dropFirst(max(0, position)).prefix(4000))
+        var seen = Set<String>(), pieces: [String] = [], words: [String] = []
+        for phrase in Self.phrases(of: String(decoding: units, as: UTF16.self)) {
+            for start in stride(from: 0, to: phrase.count, by: 3) where pieces.count < 50 {
+                let piece = phrase[start..<min(start + 3, phrase.count)].joined(separator: " ")
+                if piece.count >= 5, seen.insert(piece.lowercased()).inserted { pieces.append(piece) }
+            }
+            for word in phrase where word.count >= 6 && words.count < 50 {
+                if seen.insert(word.lowercased()).inserted { words.append(String(word)) }
+            }
         }
-        return phrases.joined(separator: "/")
+        return pieces + words
+    }
+
+    /// The whole script in pieces of up to eight words, for Apple's custom language model.
+    var trainingPhrases: [String] {
+        var seen = Set<String>(), result: [String] = []
+        for phrase in Self.phrases(of: text) {
+            for start in stride(from: 0, to: phrase.count, by: 6) {
+                let piece = phrase[start..<min(start + 8, phrase.count)].joined(separator: " ")
+                if seen.insert(piece).inserted { result.append(piece) }
+            }
+            if result.count >= 3000 { break }
+        }
+        return result
+    }
+
+    /// Phrases of the script as Vosk hotwords, "phrase one/phrase two". The model knows а–я only,
+    /// so numbers are given the way they are read aloud.
+    var russianPhrases: String {
+        let text = Self.numbersInWords(self.text).precomposedStringWithCanonicalMapping.lowercased()
+            .replacingOccurrences(of: "ё", with: "е")
+        var result: [String] = []
+        for phrase in Self.phrases(of: text) {
+            let words = phrase.joined(separator: " ").split(whereSeparator: { !("а"..."я").contains($0) })
+            if !words.isEmpty { result.append(words.joined(separator: " ")) }
+            if result.count == 3000 { break }
+        }
+        return result.joined(separator: "/")
+    }
+
+    private static func numbersInWords(_ text: String) -> String {
+        guard let digits = try? NSRegularExpression(pattern: "\\d{1,3}(?:[ \u{00A0}\u{202F}]\\d{3})+(?!\\d)|\\d{1,9}") else { return text }
+        let speller = NumberFormatter()
+        speller.numberStyle = .spellOut
+        speller.locale = Locale(identifier: "ru_RU")
+        var result = text
+        for match in digits.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            guard let range = Range(match.range, in: result), let number = Int(result[range].filter(\.isNumber)),
+                let words = speller.string(from: NSNumber(value: number))
+            else { continue }
+            // The system puts invisible hyphens inside long numbers.
+            result.replaceSubrange(range, with: " \(words.replacingOccurrences(of: "\u{00AD}", with: "")) ")
+        }
+        return result.replacingOccurrences(of: "%", with: " процентов ")
     }
 }
 
 // MARK: - Apple
 
+/// Apple's on-device recognizer can learn a text before it is read (macOS 14 and later).
+/// The model is built from the open script, stays on this Mac, and is replaced by the next one.
+@available(macOS 14, *)
+final class ScriptLanguageModel {
+    static let shared = ScriptLanguageModel()
+    // Main thread only.
+    private(set) var ready: (key: String, configuration: SFSpeechLanguageModel.Configuration)?
+    private var building = ""
+
+    private static func key(_ script: SpeechScript, _ language: String) -> String { language + "\n" + script.text }
+
+    func configuration(for script: SpeechScript, language: String) -> SFSpeechLanguageModel.Configuration? {
+        ready?.key == Self.key(script, language) ? ready?.configuration : nil
+    }
+
+    func prepare(_ script: SpeechScript, language: String, log: @escaping (String) -> Void) {
+        let key = Self.key(script, language)
+        guard ready?.key != key, building != key,
+            SFSpeechRecognizer(locale: Locale(identifier: language))?.supportsOnDeviceRecognition == true
+        else { return }
+        building = key
+        let phrases = script.trainingPhrases, began = Date()
+        Task.detached(priority: .utility) {
+            let result: Result<SFSpeechLanguageModel.Configuration, Error>
+            do { result = .success(try await Self.build(phrases, language)) } catch { result = .failure(error) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.building == key else { return }  // the script has changed since
+                self.building = ""
+                switch result {
+                case .success(let configuration):
+                    self.ready = (key, configuration)
+                    log(String(format: "apple learned the script: %d phrases, %.1f s", phrases.count, Date().timeIntervalSince(began)))
+                case .failure(let error): log("apple could not learn the script: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private static func build(_ phrases: [String], _ language: String) async throws -> SFSpeechLanguageModel.Configuration {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent("teleo-script-model", isDirectory: true)
+        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        // Only the open script is kept.
+        for old in (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+            try? files.removeItem(at: old)
+        }
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = SFCustomLanguageModelData(
+            locale: Locale(identifier: language), identifier: "cc.teleo.script", version: folder.lastPathComponent)
+        for phrase in phrases { data.insert(phraseCount: .init(phrase: phrase, count: 20)) }
+        let source = folder.appendingPathComponent("script.bin")
+        try await data.export(to: source)
+        let configuration = SFSpeechLanguageModel.Configuration(
+            languageModel: folder.appendingPathComponent("model"), vocabulary: folder.appendingPathComponent("words"))
+        try await SFSpeechLanguageModel.prepareCustomLanguageModel(
+            for: source, clientIdentifier: "cc.teleo.desktop", configuration: configuration)
+        try? files.removeItem(at: source)
+        return configuration
+    }
+}
+
 final class AppleEngine: SpeechEngine {
     private let recognizer: SFSpeechRecognizer
-    private let words: [String]
+    private let script: SpeechScript
+    private let language: String
     private let report: (SpeechEvent) -> Void
     private let log: (String) -> Void
     private let lock = NSLock()
@@ -82,6 +185,11 @@ final class AppleEngine: SpeechEngine {
     private var phraseChanged = Date()
     private var taskStarted = Date()
     private var failures = 0
+    /// Next unread word; the hints of the next request start here.
+    var position: Int
+    /// The learned script, until it fails once.
+    private var trustsLearned = true
+    private var usesLearned = false
     private var timer: Timer?
 
     init?(
@@ -90,7 +198,9 @@ final class AppleEngine: SpeechEngine {
     ) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) else { return nil }
         self.recognizer = recognizer
-        self.words = script.upcomingWords
+        self.script = script
+        self.language = language
+        self.position = script.position
         self.report = report
         self.log = log
         // On this Mac there is no one-minute limit and no network delay.
@@ -137,8 +247,15 @@ final class AppleEngine: SpeechEngine {
         next.shouldReportPartialResults = true
         next.taskHint = .dictation
         next.addsPunctuation = false
-        next.contextualStrings = words
+        next.contextualStrings = script.upcoming(from: position)
         next.requiresOnDeviceRecognition = onDevice
+        usesLearned = false
+        if #available(macOS 14, *), onDevice, trustsLearned,
+            let learned = ScriptLanguageModel.shared.configuration(for: script, language: language)
+        {
+            next.customizedLanguageModel = learned
+            usesLearned = true
+        }
         phrase = ""
         taskStarted = Date()
         phraseChanged = Date()
@@ -202,6 +319,12 @@ final class AppleEngine: SpeechEngine {
             report(.failed("mac-dictation:\(problem.localizedDescription)"))
             return
         }
+        if usesLearned {
+            log("apple: continuing without the learned script")
+            trustsLearned = false
+            begin()
+            return
+        }
         failures += 1
         if onDevice, failures >= 2 {
             log("apple: switching to Apple's servers")
@@ -261,15 +384,37 @@ final class VoskEngine: SpeechEngine {
     private static let queue = DispatchQueue(label: "cc.teleo.vosk", qos: .userInteractive)
     private static var model: VoskModel?  // queue only
 
-    private let phrases: String
+    private let script: SpeechScript
     private let report: (SpeechEvent) -> Void
     private let log: (String) -> Void
     private var stream: OpaquePointer?  // queue only
     private var last = ""  // queue only
     private var stopped = false  // queue only
 
+    /// Loads the model and reads the script before the microphone is on.
+    static func prepare(_ script: SpeechScript, log: @escaping (String) -> Void) {
+        queue.async {
+            let began = Date(), loaded = model != nil
+            loadModel()
+            guard model != nil, prepared?.text != script.text || !loaded else { return }
+            let phrases = script.russianPhrases
+            prepared = (script.text, phrases)
+            let count = phrases.split(separator: "/").count
+            let note = String(format: "vosk learned the script: %d phrases, %.1f s", count, Date().timeIntervalSince(began))
+            DispatchQueue.main.async { log(note) }
+        }
+    }
+    private static var prepared: (text: String, phrases: String)?  // queue only
+
+    private static func loadModel() {
+        guard model == nil, let resources = Bundle.main.resourceURL else { return }
+        model = VoskModel(
+            directory: resources.appendingPathComponent("vosk-ru"),
+            vocabulary: resources.appendingPathComponent("vosk-ru-bpe.vocab"))
+    }
+
     init(script: SpeechScript, log: @escaping (String) -> Void, report: @escaping (SpeechEvent) -> Void) {
-        phrases = script.russianPhrases
+        self.script = script
         self.report = report
         self.log = log
     }
@@ -278,15 +423,12 @@ final class VoskEngine: SpeechEngine {
         Self.queue.async { [self] in
             guard !stopped else { return }
             let began = Date()
-            if Self.model == nil, let resources = Bundle.main.resourceURL {
-                Self.model = VoskModel(
-                    directory: resources.appendingPathComponent("vosk-ru"),
-                    vocabulary: resources.appendingPathComponent("vosk-ru-bpe.vocab"))
-            }
+            Self.loadModel()
             guard let model = Self.model else {
                 send(.failed("vosk-model"), "vosk: the model did not load")
                 return
             }
+            let phrases = Self.prepared.flatMap { $0.text == script.text ? $0.phrases : nil } ?? script.russianPhrases
             stream = phrases.isEmpty
                 ? SherpaOnnxCreateOnlineStream(model.recognizer)
                 : SherpaOnnxCreateOnlineStreamWithHotwords(model.recognizer, phrases)
@@ -440,6 +582,7 @@ final class SpeechService {
     }
 
     func handle(_ message: [String: Any]) {
+        if message["command"] as? String == "prepare" { return prepare(message) }
         guard let id = message["id"] as? Int else { return }
         switch message["command"] as? String {
         case "start":
@@ -448,9 +591,23 @@ final class SpeechService {
             start(
                 id: id, vosk: message["engine"] as? String == "vosk",
                 language: message["lang"] as? String ?? "", script: script)
+        case "position":
+            if id == self.id, let position = message["position"] as? Int { (engine as? AppleEngine)?.position = position }
         case "stop":
             if id == self.id { stop() }
         default: break
+        }
+    }
+
+    /// A script was opened or edited: get ready to recognize it.
+    private func prepare(_ message: [String: Any]) {
+        let language = message["lang"] as? String ?? ""
+        let script = SpeechScript(text: message["text"] as? String ?? "", position: 0)
+        let note: (String) -> Void = { [weak self] in self?.log($0) }
+        if message["engine"] as? String == "vosk" {
+            if language.hasPrefix("ru") { VoskEngine.prepare(script, log: note) }
+        } else if #available(macOS 14, *) {
+            ScriptLanguageModel.shared.prepare(script, language: language, log: note)
         }
     }
 

@@ -78,6 +78,7 @@ import {
 import {
   macEngine,
   macSpeechAvailable,
+  prepareMacSpeech,
   setMacEngine,
   type MacEngine,
 } from "./native-speech";
@@ -670,6 +671,17 @@ function App() {
       ? speechLanguage(body, locale)
       : voiceLanguage;
   }
+  // The Mac app studies the script ahead of reading (see prepareMacSpeech).
+  const spokenText = current?.body ?? "";
+  const spokenLanguage = recognitionLanguage(spokenText);
+  useEffect(() => {
+    if (!macSpeechAvailable() || !spokenText.trim()) return;
+    const timer = setTimeout(
+      () => prepareMacSpeech(spokenText, spokenLanguage),
+      800,
+    );
+    return () => clearTimeout(timer);
+  }, [spokenText, spokenLanguage, voiceEngine]);
   function offerPhoneVoice(language: string, idle: boolean) {
     const offer: VoiceOffer = {
       type: "voiceOffer",
@@ -687,16 +699,20 @@ function App() {
         idle,
       };
   }
+  /** Where reading continues: the word at the guide, or the first word of an unread text. */
+  function readingOffset(view: HTMLElement) {
+    // At the very top the first lines are still above the guide.
+    if (engine.position < 1) return 0;
+    return textOffsetAtView(
+      view,
+      previewOffsetsRef.current,
+      focusPositionRef.current,
+    );
+  }
   function prepareVoicePosition(view: HTMLElement) {
     if (engine.playing) command({ action: "pause" });
     engine.countdown = 0;
-    const from = Math.round(
-      textOffsetAtView(
-        view,
-        previewOffsetsRef.current,
-        focusPositionRef.current,
-      ),
-    );
+    const from = Math.round(readingOffset(view));
     voiceScroll.current = {
       desired: -1,
       measured: 0,
@@ -787,13 +803,7 @@ function App() {
       if (now - s.userAt < 1200) return;
       s.userAt = 0;
       s.value = -1;
-      voice.jump(
-        textOffsetAtView(
-          view,
-          previewOffsetsRef.current,
-          focusPositionRef.current,
-        ),
-      );
+      voice.jump(readingOffset(view));
     }
     const target = voiceTarget.current;
     if (target === null) return;
@@ -2742,9 +2752,13 @@ function App() {
                     >
                       {t(status)}
                     </span>
-                    <span className="editor-meta" aria-hidden="true">
-                      {documentMeta}
-                    </span>
+                    <div className="editor-heading">
+                      <h2>{t("editorHeading")}</h2>
+                      <p id="editor-hint">{t("editorHint")}</p>
+                      <span className="editor-meta" aria-hidden="true">
+                        {documentMeta}
+                      </span>
+                    </div>
                     <div className="editor-top-end">
                       <EditorTools
                         area={bodyArea}
@@ -2832,7 +2846,8 @@ function App() {
                   <textarea
                     ref={bodyArea}
                     aria-label={t("body")}
-                    placeholder={t("body")}
+                    aria-describedby="editor-hint"
+                    placeholder={t("bodyPlaceholder")}
                     value={current.body}
                     onChange={(e) => edit({ body: e.target.value })}
                     onBlur={() => void flush()}
@@ -2932,7 +2947,15 @@ function App() {
             onClick={showControls}
           >
             <div className="reader-top">
-              {button("exit", exitReader)}
+              <button
+                type="button"
+                className="reader-exit"
+                aria-label={t("exit")}
+                onClick={exitReader}
+              >
+                <Icon name="close" />
+                <span>{t("exit")}</span>
+              </button>
               <span className="reader-script-title">
                 {current.title || t("untitled")}
               </span>

@@ -298,6 +298,10 @@ export const en = {
   exportJSON: "Export JSON",
   title: "Script title",
   body: "Your words",
+  editorHeading: "Text editor",
+  editorHint: "Write, edit or paste your own text here",
+  bodyPlaceholder:
+    "Start writing or paste your text here. A ready .txt or .docx file can be added with Import in the library.",
   saved: "Saved on this device",
   saving: "Saving…",
   saveError: "Cannot save locally. Export your text now; keep this page open.",
@@ -728,6 +732,10 @@ export const uk: Record<Key, string> = {
   exportJSON: "Експорт JSON",
   title: "Назва тексту",
   body: "Ваші слова",
+  editorHeading: "Редактор тексту",
+  editorHint: "Пишіть, редагуйте або вставте сюди свій текст",
+  bodyPlaceholder:
+    "Почніть писати або вставте сюди свій текст. Готовий файл .txt чи .docx можна додати через «Імпорт» у бібліотеці.",
   saved: "Збережено на цьому пристрої",
   saving: "Збереження…",
   saveError: "Не вдалося зберегти. Експортуйте текст і не закривайте сторінку.",
@@ -1160,6 +1168,10 @@ export const ru: Record<Key, string> = {
   exportJSON: "Экспорт JSON",
   title: "Название текста",
   body: "Ваши слова",
+  editorHeading: "Редактор текста",
+  editorHint: "Пишите, правьте или вставьте сюда свой текст",
+  bodyPlaceholder:
+    "Начните писать или вставьте сюда свой текст. Готовый файл .txt или .docx можно добавить через «Импорт» в библиотеке.",
   saved: "Сохранено на этом устройстве",
   saving: "Сохранение…",
   saveError:

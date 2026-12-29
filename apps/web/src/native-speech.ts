@@ -49,6 +49,21 @@ export function setMacEngine(engine: MacEngine) {
  */
 const RESTART_WORDS = 300;
 
+/**
+ * Lets the Mac app study the script before anyone speaks: it loads the
+ * recognizer and prepares the script's words, so listening starts at once and
+ * mishears less. Called when a script opens and after edits.
+ */
+export function prepareMacSpeech(text: string, lang: string) {
+  bridge()?.postMessage({
+    command: "prepare",
+    engine: macEngine(),
+    lang,
+    text,
+    position: 0,
+  });
+}
+
 let lastId = 0;
 const sessions = new Map<number, NativeRecognition>();
 
@@ -73,12 +88,21 @@ export class NativeRecognition {
   private id = 0;
   private finished = "";
   private restart = false;
+  private told = 0;
+
+  /** The reader has moved on: the words to expect are now further ahead. */
+  follow(position: number) {
+    if (!this.id || Math.abs(position - this.told) < 150) return;
+    this.told = position;
+    bridge()?.postMessage({ command: "position", id: this.id, position });
+  }
 
   start() {
     if (this.id) throw new Error("InvalidStateError");
     this.id = ++lastId;
     this.finished = "";
     this.restart = false;
+    this.told = this.context?.position ?? 0;
     sessions.set(this.id, this);
     (window as NativeWindow).__teleoSpeech = (id, type, detail) =>
       sessions.get(id)?.receive(type, detail);
