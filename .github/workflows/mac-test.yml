@@ -12,7 +12,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Two kinds of machines: checks both processors, and one is enough when the other is out of capacity.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
       TELEO_CHANNEL: test
@@ -57,11 +62,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: check
+          name: check-${{ matrix.os }}
           path: |
             check/*
             build.log
       - uses: actions/upload-artifact@v4
         with:
-          name: teleo-test-mac
+          name: teleo-test-mac-${{ matrix.os }}
           path: apps/desktop/dist/*.dmg
