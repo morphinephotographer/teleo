@@ -79,6 +79,16 @@ export function isAppleTouch() {
 }
 
 /**
+ * Chrome on Android before 157 (and browsers built on it, such as Samsung
+ * Internet) marks every draft of a phrase as final in continuous mode, so each
+ * correction repeats the whole phrase. One phrase per session has proper drafts.
+ */
+export function repeatsDrafts(agent = navigator.userAgent) {
+  const version = /Android/.test(agent) && /Chrome\/(\d+)/.exec(agent)?.[1];
+  return !!version && Number(version) < 157;
+}
+
+/**
  * Field-test switches, read from the address (and kept for the browser tab):
  * `voicelog=1` on-screen event log; `voicemode=phrase|continuous`;
  * `voicedelay=<ms>` pause before reopening; `voicereuse=0|1`;
@@ -235,7 +245,9 @@ export class VoiceFollow {
 
   /** One phrase per session on iPhone/iPad: WebKit's continuous mode stops delivering results. */
   private get continuous() {
-    return this.options.mode ? this.options.mode === "continuous" : !this.apple;
+    return this.options.mode
+      ? this.options.mode === "continuous"
+      : !this.apple && !repeatsDrafts();
   }
   private get reuse() {
     return this.options.reuse ?? this.apple;

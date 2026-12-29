@@ -1,7 +1,7 @@
 export const en = {
   voiceSource: "Microphone source",
   voiceLocal: "This device",
-  voicePhone: "iPhone microphone",
+  voicePhone: "Phone microphone",
   voiceAppleEngine: "Mac · Apple",
   voiceVoskEngine: "Mac · Vosk",
   voiceVoskLanguage:
@@ -15,20 +15,20 @@ export const en = {
   voicePhoneSetup: "Mic setup",
   voicePhoneTap: "Start mic",
   voicePhoneResume: "Resume mic",
-  voicePhoneListening: "Listening on iPhone",
+  voicePhoneListening: "Listening on phone",
   voicePhoneGuide:
-    "Tap Start mic on your iPhone. If the button is unavailable, click the microphone here first.",
-  voicePhoneStart: "Use iPhone microphone",
-  voicePhoneStop: "Stop iPhone microphone",
+    "Tap Start mic on your phone. If the button is unavailable, click the microphone here first.",
+  voicePhoneStart: "Use phone microphone",
+  voicePhoneStop: "Stop phone microphone",
   voicePhonePaused:
-    "Safari paused listening. Tap the microphone on iPhone to resume.",
-  voicePhoneWaiting: "Start the microphone on iPhone",
+    "The phone paused listening. Tap the microphone on the phone to resume.",
+  voicePhoneWaiting: "Start the microphone on the phone",
   voicePhoneReady:
     "Keep this screen open while reading. Tap to allow the microphone.",
   voicePhoneHelp:
-    "Open Reader on the computer. Then tap Start mic here. Keep iPhone near the speaker. The text on the computer follows the words they say.",
+    "Open Reader on the computer. Then tap Start mic here. Keep the phone near the speaker. The text on the computer follows the words they say.",
   voicePhoneDisconnected:
-    "The iPhone microphone stopped or the connection was lost. Start voice follow again.",
+    "The phone microphone stopped or the connection was lost. Start voice follow again.",
   voiceFollow: "Follow my voice",
   voiceFollowStop: "Stop following my voice",
   voiceStarting: "Starting microphone…",
@@ -38,7 +38,7 @@ export const en = {
   voiceHelp:
     "In Reader, press the microphone and read aloud: the text follows the words you say and already-read text dims. Tap a word to continue from it. Scroll manually to catch up. Play switches back to steady scrolling. Text in [square brackets] never needs to be spoken.",
   voicePrivacy:
-    "Your browser or its speech provider processes audio. With iPhone microphone selected, recognized phrases travel through the paired connection to the computer. teleo. does not store audio or recognized phrases.",
+    "Your browser or its speech provider processes audio. With the phone microphone selected, recognized phrases travel through the paired connection to the computer. teleo. does not store audio or recognized phrases.",
   voiceUnsupported:
     "This browser does not support speech recognition. Use Chrome, Edge or Safari for voice follow.",
   voicePermission:
@@ -48,13 +48,13 @@ export const en = {
     "The browser's speech service is unreachable. Check the connection, then try again.",
   voiceFailed: "Voice follow stopped. Press the microphone to try again.",
   voiceNoAudio:
-    "The browser keeps closing the microphone right away. On iPad/iPhone turn on Dictation (Settings → General → Keyboard → Enable Dictation), make sure the speech language is one of your keyboards, allow the microphone for this site, then press the microphone again.",
+    "The browser keeps closing the microphone right away. On iPad/iPhone turn on Dictation (Settings → General → Keyboard → Enable Dictation), make sure the speech language is one of your keyboards, allow the microphone for this site. On Android, update Chrome and the Google app and allow both to use the microphone. Then press the microphone again.",
   voicePaused:
     "Listening paused by the browser. Tap the text where you are, or the microphone, to continue.",
   helpVoice:
     "Voice follow: in Reader, press the microphone and read aloud. The text follows your voice, read text dims, and tapping a word continues from it. Choose the speech language in Settings → Follow my voice. Works in browsers with speech recognition (Chrome, Edge, Safari).",
   privacyVoice:
-    "Your browser or its speech provider processes audio. With iPhone microphone selected, recognized phrases travel through the paired connection to the computer. teleo. does not store audio or recognized phrases.",
+    "Your browser or its speech provider processes audio. With the phone microphone selected, recognized phrases travel through the paired connection to the computer. teleo. does not store audio or recognized phrases.",
   voiceLanguageError:
     "The browser cannot recognize this language. Choose another speech language in Settings → Follow my voice.",
   offShort: "Off",
@@ -138,7 +138,7 @@ export const en = {
 
   pairTitle: "Connect your phone",
   pairHelper:
-    "Scan with your iPhone to connect and control Teleo. You can change script preview below.",
+    "Scan with your phone to connect and control Teleo. You can change script preview below.",
   pairWaiting: "Waiting for connection…",
   pairApproval: "Approval required",
   pairLocal:
@@ -156,7 +156,7 @@ export const en = {
   displaySettings: "Display",
   focus: "Focus",
   localPairingOnly:
-    "This address works only on this Mac. For an iPhone, open a reachable HTTPS LAN address on both devices or use the approved HTTPS staging. The QR code and link below work only on this Mac.",
+    "This address works only on this Mac. For a phone, open a reachable HTTPS LAN address on both devices or use the approved HTTPS staging. The QR code and link below work only on this Mac.",
   securePairingRequired:
     "Phone pairing needs a trusted HTTPS address. Open the HTTPS LAN address on both devices.",
   serverUnreachable:
@@ -165,7 +165,7 @@ export const en = {
     "The invitation is valid for 120 seconds and can be used once.",
   renewInvite: "New invitation",
   pairInstructions:
-    "Scan with your iPhone camera, then approve the connection in Studio.",
+    "Scan with your phone camera, then approve the connection in Studio.",
   localLink: "Open on this Mac",
   advancedSettings: "Advanced settings",
   textHidden: "Text display is hidden",
@@ -436,7 +436,7 @@ export type Key = keyof typeof en;
 export const uk: Record<Key, string> = {
   voiceSource: "Джерело мікрофона",
   voiceLocal: "Цей пристрій",
-  voicePhone: "Мікрофон iPhone",
+  voicePhone: "Мікрофон телефона",
   voiceAppleEngine: "Mac · Apple",
   voiceVoskEngine: "Mac · Vosk",
   voiceVoskLanguage:
@@ -450,20 +450,20 @@ export const uk: Record<Key, string> = {
   voicePhoneSetup: "Налаштувати",
   voicePhoneTap: "Увімкнути",
   voicePhoneResume: "Продовжити",
-  voicePhoneListening: "Слухаємо через iPhone",
+  voicePhoneListening: "Слухаємо через телефон",
   voicePhoneGuide:
-    "Натисніть «Увімкнути» на iPhone. Якщо кнопка недоступна, спочатку натисніть мікрофон тут.",
-  voicePhoneStart: "Увімкнути мікрофон iPhone",
-  voicePhoneStop: "Вимкнути мікрофон iPhone",
+    "Натисніть «Увімкнути» на телефоні. Якщо кнопка недоступна, спочатку натисніть мікрофон тут.",
+  voicePhoneStart: "Увімкнути мікрофон телефона",
+  voicePhoneStop: "Вимкнути мікрофон телефона",
   voicePhonePaused:
-    "Safari призупинив прослуховування. Натисніть мікрофон на iPhone, щоб продовжити.",
-  voicePhoneWaiting: "Увімкніть мікрофон на iPhone",
+    "Телефон призупинив прослуховування. Натисніть мікрофон на телефоні, щоб продовжити.",
+  voicePhoneWaiting: "Увімкніть мікрофон на телефоні",
   voicePhoneReady:
     "Залишайте цей екран відкритим під час читання. Натисніть, щоб дозволити мікрофон.",
   voicePhoneHelp:
-    "Відкрийте режим читання на комп’ютері, а потім натисніть «Увімкнути» тут. Тримайте iPhone поруч із тим, хто читає. Текст на комп’ютері рухатиметься за його словами.",
+    "Відкрийте режим читання на комп’ютері, а потім натисніть «Увімкнути» тут. Тримайте телефон поруч із тим, хто читає. Текст на комп’ютері рухатиметься за його словами.",
   voicePhoneDisconnected:
-    "Мікрофон iPhone зупинився або з’єднання втрачено. Увімкніть стеження за голосом знову.",
+    "Мікрофон телефона зупинився або з’єднання втрачено. Увімкніть стеження за голосом знову.",
   voiceFollow: "Стежити за голосом",
   voiceFollowStop: "Вимкнути стеження за голосом",
   voiceStarting: "Вмикаю мікрофон…",
@@ -473,7 +473,7 @@ export const uk: Record<Key, string> = {
   voiceHelp:
     "У режимі читання натисніть мікрофон і читайте вголос: текст рухається за вашими словами, а прочитане тьмяніє. Торкніться слова, щоб продовжити з нього. Прокрутіть вручну, щоб наздогнати. Кнопка відтворення повертає рівномірну прокрутку. Текст у [квадратних дужках] вимовляти не потрібно.",
   voicePrivacy:
-    "Звук обробляє браузер або його сервіс розпізнавання. Якщо вибрано пульт iPhone, розпізнані фрази передаються через з’єднання пульта на комп’ютер. teleo. не зберігає звук або розпізнані фрази.",
+    "Звук обробляє браузер або його сервіс розпізнавання. Якщо вибрано мікрофон телефона, розпізнані фрази передаються через з’єднання пульта на комп’ютер. teleo. не зберігає звук або розпізнані фрази.",
   voiceUnsupported:
     "Цей браузер не підтримує розпізнавання мовлення. Для стеження за голосом використовуйте Chrome, Edge або Safari.",
   voicePermission:
@@ -484,13 +484,13 @@ export const uk: Record<Key, string> = {
   voiceFailed:
     "Стеження за голосом зупинилося. Натисніть мікрофон, щоб спробувати знову.",
   voiceNoAudio:
-    "Браузер одразу закриває мікрофон. На iPad/iPhone увімкніть Диктування (Параметри → Загальні → Клавіатура → Увімкнути диктування), додайте клавіатуру мови тексту, дозвольте мікрофон для сайту й натисніть мікрофон знову.",
+    "Браузер одразу закриває мікрофон. На iPad/iPhone увімкніть Диктування (Параметри → Загальні → Клавіатура → Увімкнути диктування), додайте клавіатуру мови тексту, дозвольте мікрофон для сайту. На Android оновіть Chrome і застосунок Google та дозвольте їм мікрофон. Потім натисніть мікрофон знову.",
   voicePaused:
     "Браузер призупинив слухання. Торкніться тексту, де ви зараз, або мікрофона, щоб продовжити.",
   helpVoice:
     "Стеження за голосом: у режимі читання натисніть мікрофон і читайте вголос. Текст рухається за голосом, прочитане тьмяніє, а дотик до слова продовжує з нього. Мову мовлення можна вибрати в Налаштуваннях → Стежити за голосом. Працює в браузерах із розпізнаванням мовлення (Chrome, Edge, Safari).",
   privacyVoice:
-    "Звук обробляє браузер або його сервіс розпізнавання. Якщо вибрано пульт iPhone, розпізнані фрази передаються через з’єднання пульта на комп’ютер. teleo. не зберігає звук або розпізнані фрази.",
+    "Звук обробляє браузер або його сервіс розпізнавання. Якщо вибрано мікрофон телефона, розпізнані фрази передаються через з’єднання пульта на комп’ютер. teleo. не зберігає звук або розпізнані фрази.",
   voiceLanguageError:
     "Браузер не розпізнає цю мову. Виберіть іншу мову мовлення в Налаштуваннях → Стежити за голосом.",
   offShort: "Вимк.",
@@ -573,7 +573,7 @@ export const uk: Record<Key, string> = {
 
   pairTitle: "Підключіть телефон",
   pairHelper:
-    "Відскануйте QR-код на iPhone, щоб керувати Teleo. Перегляд тексту можна налаштувати нижче.",
+    "Відскануйте QR-код телефоном, щоб керувати Teleo. Перегляд тексту можна налаштувати нижче.",
   pairWaiting: "Очікування підключення…",
   pairApproval: "Потрібне підтвердження",
   pairLocal:
@@ -591,7 +591,7 @@ export const uk: Record<Key, string> = {
   displaySettings: "Відображення",
   focus: "Фокус",
   localPairingOnly:
-    "Ця адреса працює лише на цьому Mac. Для iPhone відкрийте доступну HTTPS-адресу локальної мережі на обох пристроях або затверджений HTTPS staging. QR-код і посилання нижче працюють лише на цьому Mac.",
+    "Ця адреса працює лише на цьому Mac. Для телефона відкрийте доступну HTTPS-адресу локальної мережі на обох пристроях або затверджений HTTPS staging. QR-код і посилання нижче працюють лише на цьому Mac.",
   securePairingRequired:
     "Підключення телефона потребує довіреної HTTPS-адреси. Відкрийте HTTPS-адресу локальної мережі на обох пристроях.",
   serverUnreachable:
@@ -599,7 +599,7 @@ export const uk: Record<Key, string> = {
   inviteLifetime: "Запрошення діє 120 секунд і використовується один раз.",
   renewInvite: "Нове запрошення",
   pairInstructions:
-    "Відскануйте камерою iPhone, потім дозвольте підключення у Студії.",
+    "Відскануйте камерою телефона, потім дозвольте підключення у Студії.",
   localLink: "Відкрити на цьому Mac",
   advancedSettings: "Додаткові налаштування",
   textHidden: "Показ тексту вимкнено",
@@ -871,7 +871,7 @@ export const uk: Record<Key, string> = {
 export const ru: Record<Key, string> = {
   voiceSource: "Источник микрофона",
   voiceLocal: "Это устройство",
-  voicePhone: "Микрофон iPhone",
+  voicePhone: "Микрофон телефона",
   voiceAppleEngine: "Mac · Apple",
   voiceVoskEngine: "Mac · Vosk",
   voiceVoskLanguage:
@@ -885,20 +885,20 @@ export const ru: Record<Key, string> = {
   voicePhoneSetup: "Настроить",
   voicePhoneTap: "Включить",
   voicePhoneResume: "Продолжить",
-  voicePhoneListening: "Слушаем через iPhone",
+  voicePhoneListening: "Слушаем через телефон",
   voicePhoneGuide:
-    "Нажмите «Включить» на iPhone. Если кнопка недоступна, сначала нажмите микрофон здесь.",
-  voicePhoneStart: "Включить микрофон iPhone",
-  voicePhoneStop: "Выключить микрофон iPhone",
+    "Нажмите «Включить» на телефоне. Если кнопка недоступна, сначала нажмите микрофон здесь.",
+  voicePhoneStart: "Включить микрофон телефона",
+  voicePhoneStop: "Выключить микрофон телефона",
   voicePhonePaused:
-    "Safari приостановил прослушивание. Нажмите микрофон на iPhone, чтобы продолжить.",
-  voicePhoneWaiting: "Включите микрофон на iPhone",
+    "Телефон приостановил прослушивание. Нажмите микрофон на телефоне, чтобы продолжить.",
+  voicePhoneWaiting: "Включите микрофон на телефоне",
   voicePhoneReady:
     "Оставляйте этот экран открытым во время чтения. Нажмите, чтобы разрешить микрофон.",
   voicePhoneHelp:
-    "Откройте режим чтения на компьютере, затем нажмите «Включить» здесь. Держите iPhone рядом с тем, кто читает. Текст на компьютере будет двигаться вслед за его словами.",
+    "Откройте режим чтения на компьютере, затем нажмите «Включить» здесь. Держите телефон рядом с тем, кто читает. Текст на компьютере будет двигаться вслед за его словами.",
   voicePhoneDisconnected:
-    "Микрофон iPhone остановился или соединение потеряно. Включите слежение за голосом заново.",
+    "Микрофон телефона остановился или соединение потеряно. Включите слежение за голосом заново.",
   voiceFollow: "Следить за голосом",
   voiceFollowStop: "Выключить слежение за голосом",
   voiceStarting: "Включаю микрофон…",
@@ -908,7 +908,7 @@ export const ru: Record<Key, string> = {
   voiceHelp:
     "В режиме чтения нажмите микрофон и читайте вслух: текст движется за вашими словами, а прочитанное тускнеет. Коснитесь слова, чтобы продолжить с него. Прокрутите вручную, чтобы догнать. Кнопка воспроизведения возвращает равномерную прокрутку. Текст в [квадратных скобках] произносить не нужно.",
   voicePrivacy:
-    "Звук обрабатывает браузер или его сервис распознавания. Если выбран пульт iPhone, распознанные фразы передаются через соединение пульта на компьютер. teleo. не хранит звук или распознанные фразы.",
+    "Звук обрабатывает браузер или его сервис распознавания. Если выбран микрофон телефона, распознанные фразы передаются через соединение пульта на компьютер. teleo. не хранит звук или распознанные фразы.",
   voiceUnsupported:
     "Этот браузер не поддерживает распознавание речи. Для слежения за голосом используйте Chrome, Edge или Safari.",
   voicePermission:
@@ -919,13 +919,13 @@ export const ru: Record<Key, string> = {
   voiceFailed:
     "Слежение за голосом остановилось. Нажмите микрофон, чтобы попробовать снова.",
   voiceNoAudio:
-    "Браузер сразу закрывает микрофон. На iPad/iPhone включите Диктовку (Настройки → Основные → Клавиатура → Включить диктовку), добавьте клавиатуру языка текста, разрешите микрофон для сайта и нажмите микрофон снова.",
+    "Браузер сразу закрывает микрофон. На iPad/iPhone включите Диктовку (Настройки → Основные → Клавиатура → Включить диктовку), добавьте клавиатуру языка текста, разрешите микрофон для сайта. На Android обновите Chrome и приложение Google и разрешите им микрофон. Затем нажмите микрофон снова.",
   voicePaused:
     "Браузер приостановил слушание. Коснитесь текста там, где вы сейчас, или микрофона, чтобы продолжить.",
   helpVoice:
     "Слежение за голосом: в режиме чтения нажмите микрофон и читайте вслух. Текст движется за голосом, прочитанное тускнеет, а касание слова продолжает с него. Язык речи можно выбрать в Настройках → Следить за голосом. Работает в браузерах с распознаванием речи (Chrome, Edge, Safari).",
   privacyVoice:
-    "Звук обрабатывает браузер или его сервис распознавания. Если выбран пульт iPhone, распознанные фразы передаются через соединение пульта на компьютер. teleo. не хранит звук или распознанные фразы.",
+    "Звук обрабатывает браузер или его сервис распознавания. Если выбран микрофон телефона, распознанные фразы передаются через соединение пульта на компьютер. teleo. не хранит звук или распознанные фразы.",
   voiceLanguageError:
     "Браузер не распознаёт этот язык. Выберите другой язык речи в Настройках → Следить за голосом.",
   offShort: "Выкл.",
@@ -1008,7 +1008,7 @@ export const ru: Record<Key, string> = {
 
   pairTitle: "Подключите телефон",
   pairHelper:
-    "Отсканируйте QR-код на iPhone, чтобы управлять Teleo. Просмотр текста можно настроить ниже.",
+    "Отсканируйте QR-код телефоном, чтобы управлять Teleo. Просмотр текста можно настроить ниже.",
   pairWaiting: "Ожидание подключения…",
   pairApproval: "Требуется подтверждение",
   pairLocal:
@@ -1026,7 +1026,7 @@ export const ru: Record<Key, string> = {
   displaySettings: "Отображение",
   focus: "Фокус",
   localPairingOnly:
-    "Этот адрес работает только на этом Mac. Для iPhone откройте доступный HTTPS-адрес локальной сети на обоих устройствах или утверждённый HTTPS staging. QR-код и ссылка ниже работают только на этом Mac.",
+    "Этот адрес работает только на этом Mac. Для телефона откройте доступный HTTPS-адрес локальной сети на обоих устройствах или утверждённый HTTPS staging. QR-код и ссылка ниже работают только на этом Mac.",
   securePairingRequired:
     "Для подключения телефона нужен доверенный HTTPS-адрес. Откройте HTTPS-адрес локальной сети на обоих устройствах.",
   serverUnreachable:
@@ -1034,7 +1034,7 @@ export const ru: Record<Key, string> = {
   inviteLifetime: "Приглашение действует 120 секунд и используется один раз.",
   renewInvite: "Новое приглашение",
   pairInstructions:
-    "Отсканируйте камерой iPhone, затем разрешите подключение в Студии.",
+    "Отсканируйте камерой телефона, затем разрешите подключение в Студии.",
   localLink: "Открыть на этом Mac",
   advancedSettings: "Расширенные настройки",
   textHidden: "Показ текста выключен",

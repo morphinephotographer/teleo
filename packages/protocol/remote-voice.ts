@@ -35,6 +35,28 @@ export type VoiceFrame =
       restart: boolean;
       text: string;
     };
+/** Longest piece of a transcript sent at once; a frame carries up to 600 characters. */
+const PIECE = 450;
+/**
+ * A recognizer repeats everything it has heard in a session, for minutes on
+ * Android. Sends it in pieces: once a piece is long enough, the next one starts
+ * with the words that follow it. Words already sent are never sent as new.
+ */
+export class TranscriptPieces {
+  private sent = 0;
+  private full = false;
+  /** Null when there is nothing new to send. */
+  next(transcript: string, restart: boolean) {
+    const words = transcript.split(/\s+/).filter(Boolean);
+    if (restart) this.sent = 0;
+    const fresh = restart || this.full;
+    const text = words.slice(this.sent).join(" ").slice(-600).trim();
+    if (!text) return null;
+    this.full = text.length > PIECE;
+    if (this.full) this.sent = words.length;
+    return { text, restart: fresh };
+  }
+}
 const uuid = (v: unknown) =>
   typeof v === "string" &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);

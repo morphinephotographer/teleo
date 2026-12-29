@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type {
-  RemoteVoiceError,
-  VoiceFrame,
-  VoiceOffer,
+import {
+  TranscriptPieces,
+  type RemoteVoiceError,
+  type VoiceFrame,
+  type VoiceOffer,
 } from "../../../packages/protocol/remote-voice";
 import {
   VoiceFollow,
@@ -109,6 +110,27 @@ export function RemoteMicrophone({
     }, 2000);
     return () => clearInterval(beat);
   }, [status, error]);
+  // The page stops listening when the screen turns off, so keep it on meanwhile.
+  const awake =
+    status === "starting" ||
+    status === "listening" ||
+    (status === "error" && error === "voicePaused");
+  useEffect(() => {
+    if (!awake || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | undefined;
+    let done = false;
+    navigator.wakeLock
+      .request("screen")
+      .then((value) => {
+        if (done) void value.release();
+        else lock = value;
+      })
+      .catch(() => {});
+    return () => {
+      done = true;
+      void lock?.release();
+    };
+  }, [awake]);
   const start = () => {
     if (!offer || !connected || document.hidden) return;
     if (capture.paused && session.current === offer.session) {
@@ -118,16 +140,18 @@ export function RemoteMicrophone({
     stop(false);
     session.current = offer.session;
     sequence.current = 0;
+    const pieces = new TranscriptPieces();
     capture.start("", offer.language, 0, (text, restart) => {
       pending.current = {
-        text: text.slice(-600),
-        restart: restart || text.length > 600 || !!pending.current?.restart,
+        text,
+        restart: restart || !!pending.current?.restart,
       };
       if (timer.current) return;
       timer.current = setTimeout(() => {
         timer.current = undefined;
-        const value = pending.current;
+        const heard = pending.current;
         pending.current = null;
+        const value = heard && pieces.next(heard.text, heard.restart);
         if (!value || !session.current) return;
         if (
           !send.current({

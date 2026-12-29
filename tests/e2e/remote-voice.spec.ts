@@ -73,12 +73,18 @@ async function setup(context: BrowserContext, supported = true) {
     { supported },
   );
 }
-async function paired(browser: Browser, hostSupported = true, preview = false) {
+async function paired(
+  browser: Browser,
+  hostSupported = true,
+  preview = false,
+  phoneAgent?: string,
+) {
   const hostContext = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     reducedMotion: "reduce",
   });
   const phoneContext = await browser.newContext({
+    ...(phoneAgent ? { userAgent: phoneAgent } : {}),
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
@@ -130,7 +136,7 @@ async function paired(browser: Browser, hostSupported = true, preview = false) {
     .click();
   await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
   await expect(
-    phone.getByRole("button", { name: "Use iPhone microphone", exact: true }),
+    phone.getByRole("button", { name: "Use phone microphone", exact: true }),
   ).toBeEnabled();
   await expect(phone.locator(".remote-mic")).toHaveText(
     dictionaries.en.voicePhoneTap,
@@ -146,7 +152,7 @@ async function paired(browser: Browser, hostSupported = true, preview = false) {
 }
 async function start(phone: Page) {
   await phone
-    .getByRole("button", { name: "Use iPhone microphone", exact: true })
+    .getByRole("button", { name: "Use phone microphone", exact: true })
     .click();
   await expect(phone.locator(".remote-microphone")).toContainText("Listening");
 }
@@ -191,7 +197,7 @@ test("phone speech moves the host, requires a tap and stops when switched to loc
       "local",
     );
     await expect(
-      phone.getByRole("button", { name: "Use iPhone microphone", exact: true }),
+      phone.getByRole("button", { name: "Use phone microphone", exact: true }),
     ).toHaveCount(0);
     await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
     await expect
@@ -214,7 +220,7 @@ test("host without speech API can use phone; permission denial does not enable l
       (window as unknown as SpeechTestWindow).denyMic = true;
     });
     await phone
-      .getByRole("button", { name: "Use iPhone microphone", exact: true })
+      .getByRole("button", { name: "Use phone microphone", exact: true })
       .click();
     await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
     await expect(
@@ -247,7 +253,7 @@ test("hiding phone stops capture and late transcripts cannot restart the host", 
     });
     await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
     await expect(
-      phone.getByRole("button", { name: "Use iPhone microphone", exact: true }),
+      phone.getByRole("button", { name: "Use phone microphone", exact: true }),
     ).toHaveCount(0);
     await phone.evaluate(() =>
       (window as unknown as SpeechTestWindow).say(
@@ -289,11 +295,11 @@ test("stop and new consent cancel queued speech and restart capture cleanly", as
       (window as unknown as SpeechTestWindow).say("hello everyone and welcome");
     });
     await phone
-      .getByRole("button", { name: "Stop iPhone microphone", exact: true })
+      .getByRole("button", { name: "Stop phone microphone", exact: true })
       .click();
     await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
     await expect(
-      phone.getByRole("button", { name: "Use iPhone microphone", exact: true }),
+      phone.getByRole("button", { name: "Use phone microphone", exact: true }),
     ).toHaveCount(0);
     await host.locator(".reader-voice").click();
     await start(phone);
@@ -492,7 +498,7 @@ test("phone recognition restarts after a seek and can resume if Safari requires 
     ).toBeVisible();
     await expect(phone.getByText(hint, { exact: true })).toBeVisible();
     const resume = phone.getByRole("button", {
-      name: "Use iPhone microphone",
+      name: "Use phone microphone",
       exact: true,
     });
     await expect(resume).toBeEnabled();
@@ -693,3 +699,107 @@ test("a script in another language waits for a new microphone tap without losing
     await close();
   }
 });
+
+/** Delivers results the way Chrome on Android does (SpeechRecognitionImpl.java). */
+async function androidSpeech(phone: Page, chrome: number) {
+  await phone.evaluate((chrome) => {
+    type Result = SpeechResultEvent["results"][number];
+    const w = window as unknown as SpeechTestWindow & {
+      draft: (text: string, final?: boolean) => void;
+      awake: number;
+      modes: boolean[];
+    };
+    w.modes = [];
+    w.awake = 0;
+    let source: unknown;
+    let finals: Result[] = [];
+    w.draft = (transcript, final = false) => {
+      const live = w.recognition as typeof w.recognition & {
+        continuous: boolean;
+      };
+      if (source !== live) finals = [];
+      source = live;
+      if (!w.modes.includes(live.continuous)) w.modes.push(live.continuous);
+      // Before Chrome 157 every draft of a continuous session is final.
+      const isFinal = final || (chrome < 157 && live.continuous);
+      const result = Object.assign([{ transcript }], { isFinal });
+      const results = [...finals, result];
+      if (isFinal) finals = results;
+      live.onresult?.({ results });
+      // One phrase per session, except in the newer continuous mode.
+      if (final && (chrome < 157 || !live.continuous)) live.onend?.();
+    };
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          w.awake++;
+          return { release: async () => void w.awake-- };
+        },
+      },
+    });
+  }, chrome);
+}
+for (const chrome of [140, 159])
+  test(`Android Chrome ${chrome}: corrected drafts and long reading keep the exact place`, async ({
+    browser,
+  }, info) => {
+    test.setTimeout(120_000);
+    const agent = `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome}.0.0.0 Mobile Safari/537.36`;
+    const { host, phone, close } = await paired(browser, true, false, agent);
+    try {
+      await androidSpeech(phone, chrome);
+      await start(phone);
+      const awake = () =>
+        phone.evaluate(() => (window as unknown as { awake: number }).awake);
+      // The screen stays on while the phone listens.
+      await expect.poll(awake).toBe(1);
+      const sentences = text.replace(/\n+/g, " ").split(/(?<=\.) /);
+      // "Chapter", "1.", "Hello …" – six chapters, about 1200 characters.
+      const said = sentences.slice(0, 18);
+      const draft = (value: string, final = false) =>
+        phone.evaluate(
+          ([value, final]) =>
+            (
+              window as unknown as {
+                draft: (text: string, final: boolean) => void;
+              }
+            ).draft(value as string, final as boolean),
+          [value, final] as const,
+        );
+      for (const sentence of said) {
+        const words = sentence.toLowerCase().replace(/[.]/g, "").split(" ");
+        for (let n = 3; n < words.length; n += 3) {
+          // The last word is misheard first and corrected in the next draft.
+          await draft([...words.slice(0, n - 1), "something"].join(" "));
+          await phone.waitForTimeout(60);
+          await draft(words.slice(0, n).join(" "));
+          await phone.waitForTimeout(90);
+        }
+        await draft(words.join(" "), true);
+        await phone.waitForTimeout(700);
+      }
+      const read = () =>
+        host.evaluate(() => {
+          const ranges = [
+            ...((
+              CSS as unknown as { highlights: Map<string, Set<Range>> }
+            ).highlights.get("teleo-voice-read") ?? []),
+          ];
+          return ranges.map(String).join(" ").replace(/\s+/g, " ").trim();
+        });
+      await expect.poll(read).toBe(said.join(" "));
+      expect(
+        await phone.evaluate(
+          () => (window as unknown as { modes: boolean[] }).modes,
+        ),
+      ).toEqual([chrome >= 157]);
+      await phone.screenshot({ path: info.outputPath("android.png") });
+      await phone
+        .getByRole("button", { name: "Stop phone microphone", exact: true })
+        .click();
+      await expect.poll(awake).toBe(0);
+    } finally {
+      await close();
+    }
+  });

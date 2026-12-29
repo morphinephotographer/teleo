@@ -7134,7 +7134,7 @@ input[type="checkbox"] {
   gap: 5px;
   min-width: 44px;
   height: 44px;
-  padding: 0 4px;
+  padding: 0 8px 0 10px;
   border-radius: 22px;
   background: transparent;
   color: var(--muted);
@@ -7156,6 +7156,10 @@ input[type="checkbox"] {
 .remote-v06 .remote-header .remote-mic > svg {
   width: 20px;
   height: 20px;
+}
+/* The hint takes the place of the title instead of covering half of it. */
+.remote-v12:has(.remote-mic-hint) .remote-script-title {
+  visibility: hidden;
 }
 .remote-mic-hint {
   position: absolute;
