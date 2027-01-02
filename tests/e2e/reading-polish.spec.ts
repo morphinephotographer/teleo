@@ -1,7 +1,8 @@
+import { renameCurrentScript } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { dictionaries, type Locale } from "../../apps/web/src/i18n";
 import { welcomeBodies } from "../../apps/web/src/welcome";
-import { chooseSelect } from "./helpers";
+import { openSettings, chooseStudioLanguage } from "./helpers";
 const t = dictionaries.en;
 const body = Array.from({ length: 100 }, (_, i) =>
   `Paragraph ${i + 1}. Your words, your pace. A clear voice carries this story forward. `.repeat(
@@ -19,12 +20,8 @@ test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ "CF-Connecting-IP": crypto.randomUUID() });
 });
 async function settings(page: Page) {
-  const trigger = page.locator(".app-shell > header .top-settings > button");
-  const id = await trigger.getAttribute("aria-controls");
-  const menu = page.locator(`[id="${id}"]`);
-  if (!(await menu.isVisible())) await trigger.click();
-  await expect(menu).toBeVisible();
-  return menu;
+  const locale = (await page.locator("html").getAttribute("lang")) as Locale;
+  return openSettings(page, dictionaries[locale]);
 }
 async function saved(page: Page) {
   await expect
@@ -53,14 +50,7 @@ async function create(page: Page) {
   await saved(page);
 }
 async function language(page: Page, locale: Locale) {
-  const current = (await page.locator("html").getAttribute("lang")) as Locale;
-  await chooseSelect(
-    (await settings(page)).getByRole("combobox", {
-      name: dictionaries[current].language,
-      exact: true,
-    }),
-    locale,
-  );
+  await chooseStudioLanguage(page, locale);
   await page.keyboard.press("Escape");
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
 }
@@ -144,7 +134,7 @@ test("Welcome follows UI language only while pristine; edits, deletion and resto
   ).toHaveValue("My own edited Welcome — keep this text.");
   await expect(page.locator(".script-row")).toHaveCount(1);
 });
-test("settings own language/themes; dock hides immediately on Play and returns on Pause without guide movement", async ({
+test("settings own language; dock hides immediately on Play and returns on Pause without guide movement", async ({
   page,
 }, info) => {
   await create(page);
@@ -153,15 +143,12 @@ test("settings own language/themes; dock hides immediately on Play and returns o
   ).toHaveCount(0);
   await expect(page.locator(".top-appearance")).toHaveCount(0);
   const menu = await settings(page);
-  await expect(
-    menu.getByRole("combobox", { name: t.language, exact: true }),
-  ).toBeVisible();
+  await expect(menu.locator(".settings-language-list")).toBeVisible();
   const theme = menu.getByRole("button", {
     name: t.interfaceTheme,
     exact: true,
   });
-  await theme.click();
-  await theme.click();
+  await expect(theme).toHaveCount(0);
   await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
   await page.screenshot({ path: info.outputPath("settings.png") });
   await page.keyboard.press("Escape");
@@ -203,17 +190,13 @@ test("document edge actions are keyboard reachable and deletes only the chosen s
   page,
 }, info) => {
   await create(page);
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("Script A");
+  await renameCurrentScript(page, t, "Script A");
   await saved(page);
   await page
     .getByRole("button", { name: t.newScript, exact: true })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("Script B");
+  await renameCurrentScript(page, t, "Script B");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Keep script B.");

@@ -16,18 +16,65 @@ async function openStudio(page: Page) {
   ).toBeVisible();
 }
 
-test("Trash, Import and Open last icons share one column", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openStudio(page);
-  await expect(page.locator(".library-footer")).toBeVisible();
-  const left = (selector: string) =>
-    page.locator(selector).evaluate((el) => el.getBoundingClientRect().left);
-  const trash = await left(".library-trash-row > svg");
-  const imported = await left(".library-footer > button:nth-of-type(1) > svg");
-  const last = await left(".library-footer > button:nth-of-type(2) > svg");
-  expect(Math.abs(trash - imported)).toBeLessThanOrEqual(1);
-  expect(Math.abs(trash - last)).toBeLessThanOrEqual(1);
-});
+for (const [width, height] of [
+  [1440, 900],
+  [900, 600],
+  [390, 844],
+  [320, 568],
+  [844, 390],
+]) {
+  test(`Library footer and Settings return stay aligned at ${width}×${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openStudio(page);
+    const library = page.locator(".library");
+    if (!(await library.isVisible()))
+      await page.locator(".topbar-library").click();
+    const trash = library.locator(".library-trash-row");
+    const importButton = library.locator(".library-footer > button").nth(0);
+    const openLast = library.locator(".library-footer > button").nth(1);
+    await openLast.scrollIntoViewIfNeeded();
+    const left = async (selector: string) =>
+      library
+        .locator(selector)
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().left);
+    for (const selector of [
+      ".library-footer > button:nth-of-type(1) > svg",
+      ".library-footer > button:nth-of-type(2) > svg",
+    ]) {
+      expect(
+        Math.abs(
+          (await left(".library-trash-row > svg")) - (await left(selector)),
+        ),
+      ).toBeLessThanOrEqual(1);
+    }
+    expect(
+      Math.abs(
+        (await importButton.boundingBox())!.height -
+          (await openLast.boundingBox())!.height,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await expect(trash).toBeVisible();
+    const gear = library.locator(".library-settings-toggle");
+    await gear.scrollIntoViewIfNeeded();
+    const g = (await gear.boundingBox())!;
+    const heading = library.locator(".library-heading h2");
+    const h = (await heading.boundingBox())!;
+    await gear.click();
+    const back = library.locator(".library-settings-heading button");
+    await expect(back).toBeVisible();
+    const b = (await back.boundingBox())!;
+    const title = (await heading.boundingBox())!;
+    expect(Math.abs(g.x - b.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.y - b.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(h.x - title.x)).toBeLessThanOrEqual(1);
+    await back.click();
+    await expect(library.locator(".script-row.current-script")).toHaveCount(1);
+    await expect(library.locator(".library-dot")).toHaveCount(0);
+  });
+}
 
 test("Reader hides the editor workspace behind it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

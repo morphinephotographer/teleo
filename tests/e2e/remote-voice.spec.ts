@@ -254,7 +254,7 @@ test("hiding phone stops capture and late transcripts cannot restart the host", 
     await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
     await expect(
       phone.getByRole("button", { name: "Use phone microphone", exact: true }),
-    ).toHaveCount(0);
+    ).toBeEnabled();
     await phone.evaluate(() =>
       (window as unknown as SpeechTestWindow).say(
         "hello everyone and welcome to our presentation",
@@ -300,8 +300,7 @@ test("stop and new consent cancel queued speech and restart capture cleanly", as
     await expect(host.locator(".reader")).not.toHaveClass(/is-listening/);
     await expect(
       phone.getByRole("button", { name: "Use phone microphone", exact: true }),
-    ).toHaveCount(0);
-    await host.locator(".reader-voice").click();
+    ).toBeEnabled();
     await start(phone);
     const words = text.split(/\s+/).slice(0, 120);
     const before = await host

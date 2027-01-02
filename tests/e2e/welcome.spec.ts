@@ -1,3 +1,4 @@
+import { renameCurrentScript, currentScriptTitle } from "./helpers";
 import { prepareReader } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
@@ -31,9 +32,9 @@ for (const locale of ["en", "uk", "ru"] as const)
         localStorage.setItem("teleo.locale", value);
     }, locale);
     await page.goto("/studio");
-    const title = page.getByRole("textbox", { name: t.title, exact: true });
+    const title = currentScriptTitle(page);
     const body = page.getByRole("textbox", { name: t.body, exact: true });
-    await expect(title).toHaveValue("Welcome");
+    await expect(title).toHaveText("Welcome");
     await expect(body).toHaveValue(welcomeBodies[locale]);
     const count = () =>
       page.evaluate(async () => {
@@ -86,12 +87,8 @@ test("simultaneous tabs create one demo and preserve returning selection", async
     sessionStorage.setItem("teleo.intro.seen.v1", "true"),
   );
   await Promise.all([page.goto("/studio"), second.goto("/studio")]);
-  await expect(
-    page.getByRole("textbox", { name: dictionaries.en.title, exact: true }),
-  ).toHaveValue("Welcome");
-  await expect(
-    second.getByRole("textbox", { name: dictionaries.en.title, exact: true }),
-  ).toHaveValue("Welcome");
+  await expect(currentScriptTitle(page)).toHaveText("Welcome");
+  await expect(currentScriptTitle(second)).toHaveText("Welcome");
   if (!(await page.locator(".library").isVisible()))
     await page
       .locator("header")
@@ -101,9 +98,7 @@ test("simultaneous tabs create one demo and preserve returning selection", async
     .getByRole("button", { name: dictionaries.en.newScript, exact: true })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: dictionaries.en.title, exact: true })
-    .fill("My selected script");
+  await renameCurrentScript(page, dictionaries.en, "My selected script");
   await page
     .getByRole("textbox", { name: dictionaries.en.body, exact: true })
     .fill("Personal body");
@@ -114,9 +109,7 @@ test("simultaneous tabs create one demo and preserve returning selection", async
     page.getByRole("status").filter({ hasText: dictionaries.en.saved }),
   ).toBeVisible();
   await page.reload();
-  await expect(
-    page.getByRole("textbox", { name: dictionaries.en.title, exact: true }),
-  ).toHaveValue("My selected script");
+  await expect(currentScriptTitle(page)).toHaveText("My selected script");
   await second.close();
 });
 test("deleted demo stays deleted; disabled preference and explicit restoration persist", async ({
@@ -124,9 +117,7 @@ test("deleted demo stays deleted; disabled preference and explicit restoration p
 }, info) => {
   const t = dictionaries.en;
   await page.goto("/studio");
-  await expect(
-    page.getByRole("textbox", { name: t.title, exact: true }),
-  ).toHaveValue("Welcome");
+  await expect(currentScriptTitle(page)).toHaveText("Welcome");
   let section = await gettingStarted(page);
   await section
     .getByRole("checkbox", { name: t.autoDemo, exact: true })
@@ -138,13 +129,9 @@ test("deleted demo stays deleted; disabled preference and explicit restoration p
     .getByRole("button", { name: t.confirm, exact: true })
     .click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: t.title, exact: true }),
-  ).toHaveCount(0);
+  await expect(page.locator(".editor textarea")).toHaveCount(0);
   await page.reload();
-  await expect(
-    page.getByRole("textbox", { name: t.title, exact: true }),
-  ).toHaveCount(0);
+  await expect(page.locator(".editor textarea")).toHaveCount(0);
   section = await gettingStarted(page);
   await expect(
     section.getByRole("checkbox", { name: t.autoDemo, exact: true }),
@@ -156,9 +143,7 @@ test("deleted demo stays deleted; disabled preference and explicit restoration p
   await section
     .getByRole("button", { name: t.restoreDemo, exact: true })
     .click();
-  await expect(
-    page.getByRole("textbox", { name: t.title, exact: true }),
-  ).toHaveValue("Welcome");
+  await expect(currentScriptTitle(page)).toHaveText("Welcome");
   section = await gettingStarted(page);
   await expect(
     section.getByRole("button", { name: t.openDemo, exact: true }),
@@ -311,16 +296,12 @@ for (const empty of [true, false])
     }, empty);
     await page.goto("/studio");
     if (!empty) {
-      await expect(
-        page.getByRole("textbox", { name: dictionaries.en.title, exact: true }),
-      ).toHaveValue("legacy-selected");
+      await expect(currentScriptTitle(page)).toHaveText("legacy-selected");
       await expect(
         page.getByRole("textbox", { name: dictionaries.en.body, exact: true }),
       ).toHaveValue("My saved words");
       await page.reload();
-      await expect(
-        page.getByRole("textbox", { name: dictionaries.en.title, exact: true }),
-      ).toHaveValue("legacy-selected");
+      await expect(currentScriptTitle(page)).toHaveText("legacy-selected");
       expect(
         await page.evaluate(() =>
           localStorage.getItem("teleo.position.legacy-selected"),

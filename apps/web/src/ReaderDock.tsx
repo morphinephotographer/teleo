@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   type Playback,
   type Command,
@@ -9,6 +9,8 @@ import { type Key } from "./i18n";
 import { Icon, IconButton } from "./ui";
 import { AlignmentControl } from "./AlignmentControl";
 import { Popover } from "./menus";
+const mobileDockQuery =
+  "(max-width: 600px) and (pointer: coarse), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse)";
 type Typography = "fontSize" | "lineHeight" | "textWidth";
 const countdownSteps = [0, 3, 5, 10];
 /** Off → 3 → 5 → 10 s → Off; an imported off-grid value moves to the next step. */
@@ -36,10 +38,11 @@ export function ReaderDock({
   focusPosition,
   setFocusPosition,
   fullscreen,
+  fullLabel,
+  expandedReader,
   moveLine,
   letterSpacing,
   setLetterSpacing,
-  hidden = false,
 }: {
   engine: Playback;
   preferences: Preferences;
@@ -53,28 +56,22 @@ export function ReaderDock({
   focusPosition: number;
   setFocusPosition: (value: number) => void;
   fullscreen: () => void;
+  fullLabel: string;
+  expandedReader: boolean;
   moveLine: (direction: number) => void;
   letterSpacing: number;
   setLetterSpacing: (value: number) => void;
-  /** Voice follow is listening: the dock is hidden like during playback. */
-  hidden?: boolean;
 }) {
-  const away = engine.playing || hidden;
   const countdownLabel = p.countdownSeconds
     ? `${p.countdownSeconds} ${t("seconds")}`
     : t("off");
   const [compact, setCompact] = useState(
-      () =>
-        matchMedia(
-          "(max-width: 600px), (max-height: 500px) and (max-width: 1000px)",
-        ).matches,
+      () => matchMedia(mobileDockQuery).matches,
     ),
     [expanded, setExpanded] = useState(false);
-  const dock = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const mq = matchMedia(
-      "(max-width: 600px), (max-height: 500px) and (max-width: 1000px)",
-    );
+    const mq = matchMedia(mobileDockQuery);
     const update = () => {
       // ResizeObserver restores the pre-resize anchor; do not recapture reflowed text here.
       setCompact(mq.matches);
@@ -83,16 +80,10 @@ export function ReaderDock({
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  useEffect(() => {
-    if (away)
-      dock.current
-        ?.querySelectorAll<HTMLElement>("[popover]:popover-open")
-        .forEach((el) => el.hidePopover());
-  }, [away]);
   if (!compact) {
     const slider = (
       key: Typography | "speed",
-      icon: "size" | "spacing" | "width" | "timer",
+      icon: "size" | "spacing" | "width" | "speedometer",
       min: number,
       max: number,
       step: number,
@@ -101,7 +92,7 @@ export function ReaderDock({
       return (
         <Popover
           kind="dialog"
-          width={260}
+          width={304}
           className="approved-pill"
           label={t(key)}
           trigger={
@@ -113,7 +104,7 @@ export function ReaderDock({
           }
         >
           <label className="toolbar-slider">
-            {t(key)}
+            <span>{t(key)}</span>
             <output>{value}</output>
             <input
               aria-label={t(key)}
@@ -155,9 +146,6 @@ export function ReaderDock({
     };
     return (
       <div
-        ref={dock}
-        inert={away}
-        aria-hidden={away || undefined}
         className="reader-controls approved-reader-toolbar"
         role="toolbar"
         aria-label={t("playbackSettings")}
@@ -176,6 +164,7 @@ export function ReaderDock({
         <Popover
           kind="dialog"
           className="approved-circle"
+          width={320}
           label={t("focusLine")}
           trigger={<Icon name="focus" />}
           triggerClassName="icon-button"
@@ -187,10 +176,10 @@ export function ReaderDock({
               checked={p.focusLine}
               onChange={(e) => preference({ focusLine: e.target.checked })}
             />
-            {t("focusLine")}
+            <span>{t("focusLine")}</span>
           </label>
           <label className="toolbar-slider">
-            {t("focusPosition")}
+            <span>{t("focusPosition")}</span>
             <output>{focusPosition}%</output>
             <input
               aria-label={t("focusPosition")}
@@ -228,11 +217,13 @@ export function ReaderDock({
         {slider("fontSize", "size", 16, 120, 1)}
         <IconButton
           name={engine.playing ? "pause" : "play"}
-          className="dock-play primary"
+          className={
+            "dock-play primary" + (engine.playing ? " reader-pause" : "")
+          }
           label={t(engine.playing ? "pause" : "play")}
           onClick={() => command({ action: engine.playing ? "pause" : "play" })}
         />
-        {slider("speed", "timer", 0.5, 3, 0.1)}
+        {slider("speed", "speedometer", 0.5, 3, 0.1)}
         {slider("lineHeight", "spacing", 1, 3, 0.1)}
         <button
           type="button"
@@ -257,8 +248,8 @@ export function ReaderDock({
           onClick={() => preference({ mirrorVertical: !p.mirrorVertical })}
         />
         <IconButton
-          name="fullscreen"
-          label={t("fullscreen")}
+          name={expandedReader ? "shrink" : "fullscreen"}
+          label={fullLabel}
           className="dock-fullscreen"
           onClick={fullscreen}
         />
@@ -267,9 +258,6 @@ export function ReaderDock({
   }
   return (
     <div
-      ref={dock}
-      inert={hidden}
-      aria-hidden={hidden || undefined}
       className="reader-controls reader-dock mobile-reader-dock"
       role="toolbar"
       aria-label={t("playbackSettings")}
@@ -389,7 +377,9 @@ export function ReaderDock({
         </div>
         <IconButton
           name={engine.playing ? "pause" : "play"}
-          className="dock-play primary"
+          className={
+            "dock-play primary" + (engine.playing ? " reader-pause" : "")
+          }
           label={t(engine.playing ? "pause" : "play")}
           onClick={() => command({ action: engine.playing ? "pause" : "play" })}
         />

@@ -1,5 +1,6 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
+import { openSettings, closeSettings } from "./helpers";
 const t = dictionaries.en;
 async function expectCircles(dock: Locator) {
   for (const button of await dock.locator("button:visible").all()) {
@@ -26,10 +27,7 @@ test("mobile editor, Welcome, reader controls and keyboard-sized viewport", asyn
     localStorage.setItem("teleo.theme", "dark");
   });
   await page.goto("/studio");
-  await page
-    .locator("header")
-    .getByRole("button", { name: t.settings, exact: true })
-    .click();
+  await openSettings(page, t);
   await page.getByRole("button", { name: t.openDemo, exact: true }).click();
   const body = page.getByRole("textbox", { name: t.body, exact: true });
   await expect(body).toContainText("");
@@ -55,7 +53,7 @@ test("mobile editor, Welcome, reader controls and keyboard-sized viewport", asyn
       path: `test-results/mobile-layout/before-${size.width}.png`,
     });
     for (const button of await page
-      .locator(".document-actions > button:visible")
+      .locator(".document-actions .document-action:visible")
       .all()) {
       const r = await button.boundingBox();
       expect(r!.x).toBeGreaterThanOrEqual(0);
@@ -64,18 +62,37 @@ test("mobile editor, Welcome, reader controls and keyboard-sized viewport", asyn
       await button.click({ trial: true });
     }
     await expect(
-      page.locator(".document-actions > button:visible"),
+      page.locator(".document-actions .document-action:visible"),
     ).toHaveCount(4);
-    await expect(page.locator(".document-action-exportJSON")).toBeHidden();
+    await page.getByRole("button", { name: t.exportMenu, exact: true }).click();
+    const exports = page.getByRole("menu", { name: t.exportMenu, exact: true });
+    await expect(exports.getByRole("menuitem")).toHaveText([
+      t.exportText,
+      "JSON",
+    ]);
+    await page.keyboard.press("Escape");
+    await expect(exports).toBeHidden();
     const bounds = await page.locator(".editor").boundingBox();
     expect(size.height - bounds!.y - bounds!.height).toBeLessThanOrEqual(8);
     const actions = await page
-      .locator(".document-actions > button:visible")
+      .locator(".document-actions .document-action:visible")
       .evaluateAll((elements) =>
         elements.map((el) => el.getBoundingClientRect().toJSON()),
       );
     expect(actions.every((r) => r.width === 44 && r.height === 44)).toBe(true);
-    const gaps = actions.slice(1).map((r, i) => r.x - actions[i].right);
+    const folder = await page
+      .getByRole("combobox", { name: t.scriptFolder, exact: true })
+      .boundingBox();
+    expect(folder!.x).toBeGreaterThan(actions[2].right);
+    expect(folder!.width).toBe(44);
+    expect(actions[3].x - folder!.x - folder!.width).toBeGreaterThan(
+      folder!.x - actions[2].right,
+    );
+    expect(folder!.y + folder!.height / 2).toBeCloseTo(actions[0].y + 22, 0);
+    expect(folder!.x + folder!.width).toBeLessThanOrEqual(size.width);
+    const gaps = [...actions.slice(1, 3), folder!].map(
+      (r, i) => r.x - actions[i].right,
+    );
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
     expect(
       await page.evaluate(
@@ -185,8 +202,10 @@ for (const locale of ["en", "uk", "ru"] as const) {
       "false",
     );
     await expect(page.locator(".app-shell")).toHaveCSS("height", "844px");
-    await page.locator("header .top-settings > button").click();
-    const welcome = page.locator(".top-settings .welcome-preference");
+    await openSettings(page, text);
+    const welcome = page.locator(
+      ".library-settings-content .welcome-preference",
+    );
     const label = (await welcome.locator(".check").boundingBox())!;
     const button = (await welcome
       .getByRole("button", { name: text.openDemo, exact: true })
@@ -201,7 +220,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
       path: `test-results/mobile-layout/standalone-${locale}-settings.png`,
       animations: "disabled",
     });
-    await page.locator("header .top-settings > button").click();
+    await closeSettings(page, text);
     await page.getByRole("button", { name: text.read, exact: true }).click();
     const dock = page.locator(".mobile-reader-dock");
     const toggle = dock.getByRole("button", {

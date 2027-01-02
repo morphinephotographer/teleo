@@ -1,14 +1,9 @@
+import { renameCurrentScript } from "./helpers";
 import { readerTypography } from "./helpers";
 import { prepareReader } from "./helpers";
 import { test, expect } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
-import {
-  openSettings,
-  closeSettings,
-  remoteValue,
-  closeRemoteValue,
-  setTimer,
-} from "./helpers";
+import { remoteValue, closeRemoteValue, setTimer } from "./helpers";
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
     sessionStorage.setItem("teleo.intro.seen.v1", "true"),
@@ -101,12 +96,7 @@ for (const locale of ["en", "uk", "ru"] as const)
       path: `docs/screenshots/approved-${info.project.name}-${locale}-pairing.png`,
     });
     await pair.getByRole("button", { name: t.close, exact: true }).click();
-    const appearance = await openSettings(page, t, "appearance");
-    await appearance
-      .getByRole("group", { name: t.interfaceTheme, exact: true })
-      .getByRole("button", { name: t.dark, exact: true })
-      .click();
-    await closeSettings(page, t);
+    await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
     await page
       .locator("header")
       .getByRole("button", { name: t.remoteConnection, exact: true })
@@ -293,7 +283,7 @@ test("room creation failure is reported as unreachable without a stale invitatio
   page,
 }) => {
   const t = dictionaries.en;
-  await page.route("**/api/rooms", (r) => r.abort("connectionrefused"));
+  await page.route("**/api/rooms?*", (r) => r.abort("connectionrefused"));
   await page.goto("/studio?lang=en");
   await page
     .getByRole("button", { name: t.newScript, exact: true })
@@ -319,9 +309,7 @@ test("queued typography and alignment gestures are cancelled when the host switc
     .getByRole("button", { name: t.newScript, exact: true })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("Script A");
+  await renameCurrentScript(page, t, "Script A");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Paragraph A.\n\n".repeat(100));
@@ -335,9 +323,7 @@ test("queued typography and alignment gestures are cancelled when the host switc
     .locator(".library")
     .getByRole("button", { name: t.newScript, exact: true })
     .click();
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("Script B");
+  await renameCurrentScript(page, t, "Script B");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Paragraph B.\n\n".repeat(100));

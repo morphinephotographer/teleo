@@ -79,6 +79,7 @@ export function EditorTools({
   locale,
   speed,
   onFind,
+  onRename,
   documentItems,
 }: {
   area: Area;
@@ -86,6 +87,7 @@ export function EditorTools({
   locale: string;
   speed: number;
   onFind: () => void;
+  onRename?: () => void;
   /** Document actions; the menu shows them only where the editor hides its own row. */
   documentItems?: ReactNode;
 }) {
@@ -269,6 +271,17 @@ export function EditorTools({
           <strong>{t("toolFind")}</strong>
           <kbd>{mac ? "⌘F" : "Ctrl+F"}</kbd>
         </button>
+        {onRename && (
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className="tools-item tools-item-row"
+            onClick={() => setTimeout(onRename)}
+          >
+            <strong>{t("renameScript")}</strong>
+          </button>
+        )}
         {documentItems && (
           <div className="tools-document" role="presentation">
             <div className="tools-separator" role="separator" />

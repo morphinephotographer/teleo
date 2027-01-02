@@ -36,7 +36,8 @@ for (const locale of ["en", "uk", "ru"] as const) {
     );
     let rooms = 0;
     page.on("request", (r) => {
-      if (r.method() === "POST" && r.url().endsWith("/api/rooms")) rooms++;
+      if (r.method() === "POST" && new URL(r.url()).pathname === "/api/rooms")
+        rooms++;
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/studio");

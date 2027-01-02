@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
-import { chooseSelect } from "./helpers";
 const t = dictionaries.en;
 const text =
   "Сегодня мы поговорим о том, как устроен свет в портретной съёмке. " +
@@ -82,13 +81,13 @@ test("Mac app: Apple by default, Vosk by choice, script sent as context", async 
   await native(page, first.id, "start");
   await expect(page.locator(".voice-status")).toContainText(t.voiceListening);
 
-  await chooseSelect(
-    page
-      .locator(".reader-top")
-      .locator(`[aria-label="${t.voiceSource}"][aria-controls]`)
-      .first(),
-    "vosk",
-  );
+  await page.locator(".reader-top .voice-source-picker > button").click();
+  const recognition = page.getByRole("combobox", {
+    name: "Recognition",
+    exact: true,
+  });
+  await recognition.selectOption("vosk");
+  await recognition.press("Escape");
   await expect(page.locator(".voice-status")).toHaveCount(0);
   await mic.click();
   const vosk = (await sent(page)).filter((m) => m.command === "start").at(-1)!;

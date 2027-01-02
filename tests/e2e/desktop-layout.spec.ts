@@ -17,19 +17,23 @@ test("wide desktop keeps library and centres the script title", async ({
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.goto("/studio");
   await expect(page.locator(".editor textarea")).toHaveValue(/Welcome/);
-  await page.getByRole("button", { name: t.closeLibrary, exact: true }).click();
+  await page.locator("header .topbar-library").click();
   for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     const library = page.locator(".library");
+    if (!(await library.isVisible()))
+      await page.locator("header .topbar-library").click();
     await expect(library).toBeVisible();
     await expect(
       page
         .locator("header")
         .getByRole("button", { name: t.library, exact: true }),
-    ).toBeHidden();
+    ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: t.closeLibrary, exact: true }),
-    ).toBeHidden();
+      page.locator(
+        ".library-heading button:not(.library-search-toggle):not(.library-settings-toggle)",
+      ),
+    ).toHaveCount(0);
     // 1.4 top bar: the script title sits on the screen's centre line.
     const title = (await page
       .locator("header .script-selector .picker-trigger")

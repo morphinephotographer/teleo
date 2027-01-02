@@ -24,7 +24,7 @@ interface Recognition {
   onerror: ((event: { error: string; message?: string }) => void) | null;
   onend: (() => void) | null;
   onstart: (() => void) | null;
-  start(): void;
+  start(audioTrack?: MediaStreamTrack): void;
   stop(): void;
   abort(): void;
 }
@@ -193,6 +193,7 @@ export function joinResults(results: RecognitionResultList) {
 export class VoiceFollow {
   private recognition?: Recognition;
   private remoteInput = false;
+  private captureTrack?: MediaStreamTrack;
   private transcriptSink?: (text: string, restart: boolean) => void;
   private follower?: SpeechFollower;
   private active = false;
@@ -261,9 +262,11 @@ export class VoiceFollow {
     language: string,
     from: number,
     transcriptSink?: (text: string, restart: boolean) => void,
+    captureTrack?: MediaStreamTrack,
   ) {
     this.stop(false);
     this.transcriptSink = transcriptSink;
+    this.captureTrack = captureTrack;
     if (!recognitionConstructor()) {
       this.onStatus("error", "voiceUnsupported");
       return;
@@ -326,6 +329,7 @@ export class VoiceFollow {
     this.active = false;
     this.remoteInput = false;
     this.transcriptSink = undefined;
+    this.captureTrack = undefined;
     this.suspended = false;
     clearTimeout(this.restartTimer);
     this.close();
@@ -511,7 +515,9 @@ export class VoiceFollow {
     this.sessionOpened = performance.now();
     try {
       this.log(`#${session} open${reused ? " (same recognizer)" : ""}`);
-      recognition.start();
+      if (this.captureTrack?.readyState === "live" && !this.apple)
+        recognition.start(this.captureTrack);
+      else recognition.start();
     } catch (error) {
       this.log(`#${session} start threw ${(error as Error)?.name || error}`);
       this.recognition = undefined;

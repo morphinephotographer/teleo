@@ -1,3 +1,12 @@
+import {
+  desktop,
+  macOverride,
+  prepareTake,
+  macLabel,
+  readable,
+  scriptMeta,
+} from "./mac-studio";
+import { voiceMode } from "./voice-mode";
 import type { VoiceOffer } from "../../../packages/protocol/remote-voice";
 import type {
   QuickSend,
@@ -12,9 +21,10 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { makeInvitationQR } from "./qr";
+import { makeTeleoCode } from "./teleo-code";
 import { phonePairingIssue } from "./pairing-origin";
 import { Wordmark } from "./Wordmark";
-import { LanguageControl } from "./LanguageControl";
+import { LanguageControl, LanguageList } from "./LanguageControl";
 import { useLocale } from "./useLocale";
 import { hasWorkspaceHistory, type WelcomeSettings } from "./welcome";
 import {
@@ -95,6 +105,10 @@ import {
   type FullscreenFailure,
 } from "./reader-fullscreen";
 import "./style.css";
+import "./polish.css";
+import "./mobile-studio.css";
+import { CameraPreview, CameraStatus, useVideoPrompt } from "./VideoPrompt";
+import { Dictation } from "./Dictation";
 const engine = new Playback();
 function download(name: string, text: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -106,8 +120,38 @@ function download(name: string, text: string, type = "text/plain") {
 }
 function App() {
   const [locale, setLocale] = useLocale();
+  const mobileQuery =
+    "(max-width: 900px), (pointer: coarse) and (max-width: 1400px)";
+  const [mobileStudio, setMobileStudio] = useState(
+    () => !desktop && matchMedia(mobileQuery).matches,
+  );
+  useEffect(() => {
+    const media = matchMedia(mobileQuery);
+    const update = () => setMobileStudio(!desktop && media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const camera = useVideoPrompt();
+  const [dictationOpen, setDictationOpen] = useState(false);
+  const dictationSelection = useRef<{
+    id: string;
+    start: number;
+    end: number;
+  } | null>(null);
   const localeRef = useRef(locale);
   localeRef.current = locale;
+  useEffect(() => {
+    if (desktop)
+      (
+        window as Window & {
+          webkit?: {
+            messageHandlers?: {
+              teleoLocale?: { postMessage: (l: string) => void };
+            };
+          };
+        }
+      ).webkit?.messageHandlers?.teleoLocale?.postMessage(locale);
+  }, [locale]);
   const welcomeContext = useRef({
     returning: hasWorkspaceHistory(),
     recovered: false,
@@ -118,7 +162,13 @@ function App() {
     autoCreate: localGet("teleo.demo.auto") !== "false",
     records: [],
   });
-  const t = (key: Key) => dictionaries[locale][key] || dictionaries.en[key];
+  const t = (key: Key) =>
+    macOverride(locale, key) ||
+    dictionaries[locale][key] ||
+    dictionaries.en[key];
+  const [macHelp, setMacHelp] = useState(false);
+  const [approval, setApproval] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [receivedText, setReceivedText] = useState<{
     message: QuickSend;
     target: string;
@@ -146,6 +196,8 @@ function App() {
   const [pairOpen, setPairOpen] = useState(false);
   const pairingIssue = phonePairingIssue(location.origin);
   const [inviteDeadline, setInviteDeadline] = useState(0);
+  const [standardQR, setStandardQR] = useState(false);
+
   const [qrState, setQRState] = useState<
     "idle" | "loading" | "ready" | "error"
   >("idle");
@@ -155,6 +207,7 @@ function App() {
   const pairGeneration = useRef(0);
   const [actionDialog, setActionDialog] = useState<LibraryAction | null>(null);
   const [trash, setTrash] = useState<Script[]>([]);
+  const [nativeFull, setNativeFull] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [fullscreenIssue, setFullscreenIssue] =
     useState<FullscreenFailure | null>(null);
@@ -170,7 +223,7 @@ function App() {
   const [focusDimming, setFocusDimming] = useState(
     () => localGet("teleo.focusDimming") === "true",
   );
-  const [theme, setTheme] = useState(() => localGet("teleo.theme") || "system");
+
   const [letterSpacing, setLetterSpacing] = useState(() =>
     Math.max(0, Math.min(10, Number(localGet("teleo.letterSpacing")) || 0)),
   );
@@ -197,6 +250,40 @@ function App() {
     [controlsVisible, setControlsVisible] = useState(true),
     [revisions, setRevisions] = useState<Revision[] | null>(null),
     [online, setOnline] = useState(navigator.onLine);
+  const shellRoot = useRef<HTMLDivElement>(null);
+  // Derive the sidebar's width from the actual localized toolbar buttons,
+  // including gaps, rather than guessing a fixed width for each language.
+  useLayoutEffect(() => {
+    if (route !== "/studio" || reading) return;
+    const shell = shellRoot.current;
+    const first = shell?.querySelector<HTMLElement>("header .tour-remote");
+    const last = shell?.querySelector<HTMLElement>("header .topbar-library");
+    const workspace = shell?.querySelector<HTMLElement>("main.workspace");
+    const header = shell?.querySelector<HTMLElement>("header.topbar");
+    if (!shell || !first || !last || !workspace || !header) return;
+    const align = () => {
+      const left = first.getBoundingClientRect().left;
+      const right = last.getBoundingClientRect().right;
+      const edge = workspace.getBoundingClientRect().right;
+      if (right <= left) return;
+      const width = Math.max(0, right - left);
+      const inset = Math.max(0, edge - right);
+      shell.style.setProperty("--library-control-width", width + "px");
+      shell.style.setProperty("--library-right-inset", inset + "px");
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(first);
+    observer.observe(last);
+    observer.observe(header);
+    observer.observe(workspace);
+    window.addEventListener("resize", align);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", align);
+    };
+  }, [route, reading, locale]);
+
   const [profile, setProfile] = useState(
       localGet("teleo.profile") || "standard",
     ),
@@ -234,7 +321,8 @@ function App() {
   const showControls = () => {
     setControlsVisible(true);
     clearTimeout(controlsTimer.current);
-    // The only Pause action must remain reachable without waking hidden controls.
+    if (engine.playing || voice.running)
+      controlsTimer.current = setTimeout(() => setControlsVisible(false), 2100);
   };
   const remote = useRef(new RemoteLink()),
     viewport = useRef<HTMLDivElement>(null),
@@ -243,8 +331,14 @@ function App() {
     wake = useRef<WakeLockSentinel | null>(null),
     lastAck = useRef("");
   const lastHostState = useRef("");
-  const focusPositionRef = useRef(focusPosition);
-  focusPositionRef.current = focusPosition;
+  const effectiveFocus =
+    camera.state !== "off" && camera.nearLens ? 18 : focusPosition;
+  useEffect(() => {
+    if (!reading || route !== "/studio") camera.suspend();
+    // Camera's refs own lifecycle; don't rerun when the timer updates.
+  }, [reading, route]);
+  const focusPositionRef = useRef(effectiveFocus);
+  focusPositionRef.current = effectiveFocus;
   // Voice follow: browser speech recognition moves the reading position.
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("off");
   const [voiceError, setVoiceError] = useState<
@@ -333,7 +427,7 @@ function App() {
       (!engine.playing &&
         Math.abs(view.scrollTop - geometry.current.scroll) > 1)
     ) {
-      const anchor = captureAnchor(view, focusPosition);
+      const anchor = captureAnchor(view, effectiveFocus);
       geometry.current = anchor
         ? {
             script: script.scriptId,
@@ -372,7 +466,7 @@ function App() {
             : 0) *
             (saved.mirrored ? -1 : 1),
       };
-      restoreAnchor(view, anchor, focusPosition);
+      restoreAnchor(view, anchor, effectiveFocus);
       engine.position = viewPosition(view);
       geometry.current = {
         script: script.scriptId,
@@ -386,7 +480,7 @@ function App() {
       engine.position = Math.max(0, Math.min(engine.maximum, engine.position));
       syncView(view);
       engine.position = viewPosition(view);
-      const anchor = captureAnchor(view, focusPosition);
+      const anchor = captureAnchor(view, effectiveFocus);
       geometry.current = anchor
         ? {
             script: script.scriptId,
@@ -437,9 +531,6 @@ function App() {
     () => current?.body.split(/\n\s*\n/) || [],
     [current?.body],
   );
-  const duration = Math.ceil(
-    wordCount / (150 * (current?.preferences.speed || 1)),
-  );
   useEffect(() => {
     const visual = window.visualViewport;
     const installed = matchMedia(
@@ -487,37 +578,10 @@ function App() {
   useEffect(() => {
     localSet("teleo.focusPosition", String(focusPosition));
     localSet("teleo.focusDimming", String(focusDimming));
-    localSet("teleo.theme", theme);
-  }, [focusPosition, focusDimming, theme]);
+  }, [focusPosition, focusDimming]);
   const dimmingRef = useRef(focusDimming);
   dimmingRef.current = focusDimming;
   currentRef.current = current;
-  useEffect(() => {
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    const update = () => {
-      const dark = reading
-        ? currentRef.current?.preferences.appearance !== "light"
-        : theme === "dark" ||
-          (theme === "system" && mq.matches) ||
-          route === "/remote";
-      const color = reading
-        ? dark
-          ? "#080909"
-          : "#f1f1f0"
-        : dark
-          ? "#171719"
-          : "#f5f5f7";
-      document.documentElement.style.backgroundColor = color;
-      document.body.style.backgroundColor = color;
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", color);
-      document.documentElement.style.colorScheme = dark ? "dark" : "light";
-    };
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, [theme, reading, route, current?.preferences.appearance]);
   const controlTarget = useMemo(
     () => crypto.randomUUID(),
     [current?.scriptId, current?.body],
@@ -556,7 +620,7 @@ function App() {
                       ),
                   }
                 : {}),
-              focusPosition,
+              focusPosition: effectiveFocus,
               alignment: p.alignment,
               fontSize: p.fontSize,
               lineHeight: p.lineHeight,
@@ -665,12 +729,25 @@ function App() {
       setVoiceError("voicePhoneDisconnected");
       return;
     }
+    if (!mode.ready) {
+      setVoiceError(
+        mode.kind === "vosk" ? "voiceVoskLanguage" : "voiceUnsupported",
+      );
+      return;
+    }
     const from = prepareVoicePosition(view);
     const language = recognitionLanguage(script.body);
     if (voiceSource === "phone") {
       voice.startRemote(script.body, from);
       offerPhoneVoice(language, false);
-    } else voice.start(script.body, language, from);
+    } else
+      voice.start(
+        script.body,
+        language,
+        from,
+        undefined,
+        camera.stream?.getAudioTracks()[0],
+      );
     showControls();
   };
   function recognitionLanguage(body: string) {
@@ -682,13 +759,19 @@ function App() {
   const spokenText = current?.body ?? "";
   const spokenLanguage = recognitionLanguage(spokenText);
   useEffect(() => {
-    if (!macSpeechAvailable() || !spokenText.trim()) return;
+    if (
+      !macSpeechAvailable() ||
+      !spokenText.trim() ||
+      voiceSource !== "local" ||
+      (voiceEngine === "vosk" && !spokenLanguage.startsWith("ru"))
+    )
+      return;
     const timer = setTimeout(
       () => prepareMacSpeech(spokenText, spokenLanguage),
       800,
     );
     return () => clearTimeout(timer);
-  }, [spokenText, spokenLanguage, voiceEngine]);
+  }, [spokenText, spokenLanguage, voiceEngine, voiceSource]);
   function offerPhoneVoice(language: string, idle: boolean) {
     const offer: VoiceOffer = {
       type: "voiceOffer",
@@ -742,7 +825,15 @@ function App() {
       !document.hidden
     )
       offerPhoneVoice(recognitionLanguage(current.body), true);
-  }, [route, reading, remoteStatus, controlTarget]);
+  }, [
+    route,
+    reading,
+    remoteStatus,
+    controlTarget,
+    voiceLanguage,
+    voiceSource,
+    voiceEngine,
+  ]);
   const stopVoiceRef = useRef(stopVoice);
   stopVoiceRef.current = stopVoice;
   useEffect(() => {
@@ -755,49 +846,132 @@ function App() {
       ) {
         stopVoiceRef.current();
         setVoiceError("voicePhoneDisconnected");
+        if (reading && remoteStatus === "connected" && currentRef.current?.body.trim() && !document.hidden)
+          offerPhoneVoice(recognitionLanguage(currentRef.current.body), true);
       }
     }, 1000);
     const hidden = () => {
       if (document.hidden && voiceGrant.current) stopVoiceRef.current();
+      else if (!document.hidden && reading && remoteStatus === "connected" &&
+        !voiceGrant.current && !voice.running && !voice.paused && currentRef.current?.body.trim())
+        offerPhoneVoice(recognitionLanguage(currentRef.current.body), true);
     };
     document.addEventListener("visibilitychange", hidden);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, []);
+  }, [reading, remoteStatus, voiceLanguage]);
+  const nativeVoice = macSpeechAvailable(),
+    localVoice = voiceFollowSupported(),
+    paired = remoteStatus === "connected";
+  const mode = voiceMode({
+    native: nativeVoice,
+    local: localVoice,
+    connected: paired,
+    source: voiceSource,
+    engine: voiceEngine,
+    language: spokenLanguage,
+  });
+  const voiceHint =
+    mode.kind === "phone"
+      ? paired
+        ? t("voicePhoneGuide")
+        : macLabel(locale, "pairFirst")
+      : mode.kind === "browser"
+        ? localVoice
+          ? macLabel(locale, "browserHint")
+          : macLabel(locale, "noLocal")
+        : mode.kind === "vosk" && !mode.russian
+          ? macLabel(locale, "ruOnly")
+          : mode.kind === "vosk"
+            ? macLabel(locale, "offline")
+            : macLabel(locale, "appleHint");
+  const changeSpeech = () => {
+    stopVoice();
+    setVoiceError(null);
+  };
   const voiceSourcePicker = (
-    <TeleoSelect
-      label={t("voiceSource")}
-      className="voice-source-picker"
-      value={
-        voiceSource === "local" && macSpeechAvailable()
-          ? voiceEngine
-          : voiceSource
-      }
-      onChange={(value) => {
-        stopVoice();
-        setVoiceError(null);
-        if (value === "apple" || value === "vosk") {
-          setMacEngine(value);
-          setVoiceEngine(value);
-        }
-        setVoiceSource(value === "phone" ? "phone" : "local");
-      }}
-      options={[
-        ...(macSpeechAvailable()
-          ? [
-              { value: "apple", label: t("voiceAppleEngine") },
-              { value: "vosk", label: t("voiceVoskEngine") },
-            ]
-          : [{ value: "local", label: t("voiceLocal") }]),
-        {
-          value: "phone",
-          label: t("voicePhone"),
-          disabled: remoteStatus !== "connected",
-        },
-      ]}
-    />
+    <div className="speech-options">
+      <div className="speech-field">
+        <span>{t("voiceSource")}</span>
+        <TeleoSelect
+          label={t("voiceSource")}
+          value={voiceSource}
+          onChange={(value) => {
+            changeSpeech();
+            setVoiceSource(value === "phone" ? "phone" : "local");
+          }}
+          options={[
+            {
+              value: "local",
+              label: nativeVoice ? "Mac" : t("voiceLocal"),
+              disabled: !localVoice,
+            },
+            {
+              value: "phone",
+              label: macLabel(locale, "pairedMic"),
+              disabled: !paired,
+            },
+          ]}
+        />
+      </div>
+      {!paired && voiceSource === "local" && localVoice && (
+        <small>{macLabel(locale, "pairFirst")}</small>
+      )}
+      {(voiceSource === "phone" || localVoice) && (
+        <div className="speech-field">
+          <span>{t("voiceLanguage")}</span>
+          <TeleoSelect
+            label={t("voiceLanguage")}
+            value={voiceLanguage}
+            onChange={(value) => {
+              changeSpeech();
+              setVoiceLanguage(value);
+            }}
+            options={[
+              {
+                value: "auto",
+                label:
+                  t("voiceAuto") +
+                  " · " +
+                  speechLanguage(spokenText, locale)
+                    .split("-")[0]
+                    .toUpperCase(),
+              },
+              { value: "uk-UA", label: "Українська" },
+              { value: "ru-RU", label: "Русский" },
+              { value: "en-US", label: "English (US)" },
+              { value: "en-GB", label: "English (UK)" },
+            ]}
+          />
+        </div>
+      )}
+      {voiceSource === "local" && nativeVoice && (
+        <div className="speech-field">
+          <span>{macLabel(locale, "recognition")}</span>
+          <TeleoSelect
+            label={macLabel(locale, "recognition")}
+            value={voiceEngine}
+            onChange={(choice) => {
+              const value = choice === "vosk" ? "vosk" : "apple";
+              changeSpeech();
+              setVoiceEngine(value);
+              setMacEngine(value);
+            }}
+            options={[
+              { value: "apple", label: "Apple Speech" },
+              {
+                value: "vosk",
+                label: t("voiceVoskEngine"),
+                disabled: !mode.russian,
+              },
+            ]}
+          />
+        </div>
+      )}
+      <small role="status">{voiceHint}</small>
+    </div>
   );
   const voiceStepRef = useRef((_view: HTMLElement, _now: number) => {});
   /** Called every frame while voice follow is on: ease the guide to the spoken position. */
@@ -975,6 +1149,12 @@ function App() {
     ).map((el) => Math.max(0, el.offsetTop - root.offsetTop - 60));
   };
   const command = (c: Command) => {
+    if (prepareTake(engine, c.action)) {
+      geometryHeld.current = false;
+      geometry.current = null;
+    }
+    if (voiceOn && (c.action === "play" || c.action === "togglePlay"))
+      stopVoice();
     if (
       (c.action === "play" || (c.action === "togglePlay" && !engine.playing)) &&
       engine.countdown <= 0
@@ -1000,7 +1180,7 @@ function App() {
       viewport.current
     ) {
       const view = viewport.current;
-      const anchor = captureAnchor(view, focusPosition);
+      const anchor = captureAnchor(view, effectiveFocus);
       const total = view.querySelectorAll("[data-paragraph]").length;
       if (anchor) {
         restoreAnchor(
@@ -1016,7 +1196,7 @@ function App() {
             offset: 0,
             delta: 0,
           },
-          focusPosition,
+          effectiveFocus,
         );
         engine.position = viewPosition(view);
       }
@@ -1197,7 +1377,7 @@ function App() {
     current?.preferences.alignment,
     current?.preferences.mirrorHorizontal,
     current?.preferences.mirrorVertical,
-    focusPosition,
+    effectiveFocus,
     letterSpacing,
   ]);
   useLayoutEffect(() => {
@@ -1212,24 +1392,12 @@ function App() {
       return;
     }
     if (grant.target === controlTarget) return;
-    const language = recognitionLanguage(current.body);
-    if (language !== grant.offer.language) {
-      // Changing the recognition language requires a new start on the phone.
-      if (grant.idle) {
-        stopVoice();
-        offerPhoneVoice(language, true);
-      } else startVoice();
-      return;
-    }
-    grant.target = controlTarget;
-    if (grant.idle) return;
-    voiceScroll.current.userAt = 0;
-    voiceScroll.current.painted = -1;
-    highlightRegistry()?.delete(voiceHighlight);
-    voice.retargetRemote(
-      current.body,
-      textOffsetAtView(viewport.current, previewOffsets, focusPosition),
-    );
+    // A script revision is a new target. Never retain a grant whose
+    // advertised target differs from hostState; delayed speech must not
+    // affect the new script. A fresh idle offer still requires a phone tap.
+    stopVoice();
+    if (remoteStatus === "connected" && !document.hidden)
+      offerPhoneVoice(recognitionLanguage(current.body), true);
   }, [reading, controlTarget]);
   useEffect(() => {
     if (!reading || !viewport.current) return;
@@ -1325,6 +1493,16 @@ function App() {
   }, [learn, testing]);
   readerKey.current = (e: KeyboardEvent) => {
     if (!["PageUp", "PageDown"].includes(e.code)) r400Hold.current.stop();
+    if (
+      settingsOpen &&
+      e.key === "Escape" &&
+      !e.defaultPrevented &&
+      !document.querySelector("dialog[open], [popover]:popover-open")
+    ) {
+      e.preventDefault();
+      closeSettings();
+      return;
+    }
     if ((settingsOpen && !learn && !testing) || e.defaultPrevented) {
       r400Hold.current.stop();
       return;
@@ -1355,7 +1533,9 @@ function App() {
       editable ||
       Array.from(
         document.querySelectorAll(
-          "dialog[open],[role=menu],[role=listbox],[popover]:popover-open",
+          desktop || typeof HTMLElement.prototype.showPopover !== "function"
+            ? "dialog[open],[aria-expanded=true] + .teleo-popover"
+            : "dialog[open],[role=menu],[role=listbox],[popover]:popover-open",
         ),
       ).some((el) => el.getClientRects().length > 0);
     const hostReader = reading && route === "/studio";
@@ -1433,6 +1613,10 @@ function App() {
     r400Hold.current.stop();
     if (!keyboardSafe(e, blocked, hostReader)) return;
     if (e.key === "Escape") {
+      if (document.fullscreenElement) {
+        fullscreenControl.current?.exit();
+        return;
+      }
       exitReader();
       return;
     }
@@ -1537,7 +1721,13 @@ function App() {
                 setVoiceError(null);
               }
             }
-            if (frame.type === "voiceStop") stopVoice();
+            if (frame.type === "voiceStop") {
+              stopVoice();
+              // A paired phone may leave its remote screen and return. Keep
+              // the reader ready without starting either microphone.
+              if (currentRef.current?.body.trim() && !document.hidden)
+                offerPhoneVoice(recognitionLanguage(currentRef.current.body), true);
+            }
           }
         }
       }
@@ -1549,8 +1739,12 @@ function App() {
           if (!grant.idle) setVoiceError("voicePhoneDisconnected");
         }
       }
-      if (statuses[e.type]) setRemoteStatus(statuses[e.type]);
+      if (statuses[e.type]) {
+        setRemoteStatus(statuses[e.type]);
+        if (desktop && e.type !== "waiting") setApproval(false);
+      }
       if (e.type === "connected") {
+        if (!voiceFollowSupported()) setVoiceSource("phone");
         lastHostState.current = "";
         pairGeneration.current++;
         setQRState("idle");
@@ -1678,8 +1872,12 @@ function App() {
       }
       if (e.type === "previewRequest" && route !== "/remote")
         sender.current?.publish();
-      if (e.type === "approval" && route === "/studio")
-        remote.current.send({ type: "allow" });
+      if (e.type === "approval" && route === "/studio") {
+        if (desktop || e.manual === true) {
+          setApproval(true);
+          setPairOpen(true);
+        } else remote.current.send({ type: "allow" });
+      }
       if (e.type === "unconfirmed") setNotice("unconfirmed");
       if (
         e.type === "stateRequest" &&
@@ -1762,7 +1960,7 @@ function App() {
                   viewport.current,
                   previewOffsets,
                   requested.anchor,
-                  focusPosition,
+                  effectiveFocus,
                 );
                 engine.position = viewPosition(viewport.current);
               } else {
@@ -1777,6 +1975,14 @@ function App() {
             acknowledge();
           }
         };
+        if (
+          !reading &&
+          !readable(currentRef.current.body) &&
+          requested.action !== "setPreference"
+        ) {
+          remote.current.send({ type: "ack", id: e.id, state: hostState() });
+          return;
+        }
         if (reading || requested.action === "setPreference") apply();
         else
           void flush().then(() => {
@@ -1801,7 +2007,7 @@ function App() {
     previewAllowed,
     controlTarget,
     current?.preferences.alignment,
-    focusPosition,
+    effectiveFocus,
   ]);
   useEffect(() => {
     if (remoteStatus !== "connected" || route === "/remote") return;
@@ -1824,7 +2030,7 @@ function App() {
         );
         return;
       }
-      const place = textPositionAtView(view, previewOffsets, focusPosition);
+      const place = textPositionAtView(view, previewOffsets, effectiveFocus);
       const index = place.paragraph;
       const offset = Math.round(place.offset);
       lastPreviewPosition.current = {
@@ -1844,11 +2050,21 @@ function App() {
     update();
     const timer = setInterval(update, 200);
     return () => clearInterval(timer);
-  }, [reading, remoteStatus, route, focusPosition, previewOffsets]);
+  }, [reading, remoteStatus, route, effectiveFocus, previewOffsets]);
   useEffect(() => {
     if (route !== "/remote") return;
     const acceptInvitation = () => {
-      const pair = new URLSearchParams(location.hash.slice(1)).get("pair");
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const pair = hash.get("pair");
+      const code = hash.get("code");
+      if (code && !pair && /^\d{4}$/.test(code)) {
+        history.replaceState({}, "", location.pathname + location.search);
+        setRemoteStatus("connecting");
+        void remote.current
+          .controllerCode(code)
+          .catch(() => setRemoteStatus("pairCodeInvalid"));
+        return;
+      }
       if (!pair) return;
       history.replaceState({}, "", location.pathname + location.search);
       try {
@@ -1856,6 +2072,7 @@ function App() {
         lastAck.current = "";
         setNotice(null);
       } catch {
+        setApproval(false);
         setRemoteStatus("expired");
       }
     };
@@ -1929,7 +2146,13 @@ function App() {
       })
       .catch(() => setStatus("saveError"));
   }, [locale, libraryLoaded, route]);
+  function cancelInvite() {
+    endRemote();
+    setInvite("");
+    setRemoteStatus(null);
+  }
   function endRemote() {
+    setApproval(false);
     if (voiceGrant.current) stopVoice();
     incoming.current = null;
     setReceivedText(null);
@@ -1949,7 +2172,7 @@ function App() {
     refreshPreview((x) => x + 1);
   }
   function dismissTransient() {
-    setSettingsOpen(false);
+    closeSettings();
     setActionDialog(null);
     setRevisions(null);
     setImmersive(false);
@@ -1966,6 +2189,10 @@ function App() {
     setRoute(path === "/" ? "/studio" : path);
   }
   async function add(s = createScript(t("untitled"))) {
+    setSearch("");
+    setFolder("");
+    setFindOpen(false);
+    setRevisions(null);
     if (!libraryLoaded) return;
     const completed = flush();
     setScripts((list) => [s, ...list]);
@@ -1973,6 +2200,11 @@ function App() {
     setPanel("editor");
     if (innerWidth <= 900) setLibraryOpen(false);
     persist(s);
+    if (!s.body)
+      requestAnimationFrame(() => {
+        bodyArea.current?.focus();
+        bodyArea.current?.setSelectionRange(0, 0);
+      });
     await completed;
   }
   function openLibraryScript(id: string) {
@@ -2031,11 +2263,20 @@ function App() {
     }
   }
   function editMode() {
+    if (camera.state === "recording") {
+      camera.stop();
+      return;
+    }
+    if (camera.state === "saving") return;
+    if (camera.state !== "off" && !camera.close(t("cameraDiscard"))) return;
+    stopVoice();
     setFullscreenIssue(null);
     engine.suspend();
     setReading(false);
     setImmersive(false);
-    setLibraryOpen(libraryBeforeReading.current);
+    setLibraryOpen(
+      libraryBeforeReading.current && (!desktop || innerWidth > 900),
+    );
     localSet("teleo.position." + selected, String(engine.position));
     remote.current.state({
       playing: false,
@@ -2046,19 +2287,18 @@ function App() {
       void document.exitFullscreen().catch(() => {});
   }
   function exitReader() {
-    setFullscreenIssue(null);
-    setLibraryOpen(libraryBeforeReading.current);
-    localSet("teleo.position." + selected, String(engine.position));
-    setReading(false);
-    setImmersive(false);
-    engine.suspend();
-    endRemote();
-    setInvite("");
-    setRemoteStatus(null);
-    if (document.fullscreenElement)
-      void document.exitFullscreen().catch(() => {});
+    editMode();
   }
   async function startReader(id = selected) {
+    if (
+      !readable(scriptsRef.current.find((doc) => doc.scriptId === id)?.body)
+    ) {
+      if (id) setSelected(id);
+      setPanel("editor");
+      setLibraryOpen(innerWidth > 900 && libraryOpen);
+      requestAnimationFrame(() => bodyArea.current?.focus());
+      return;
+    }
     await flush();
     if (!id) return;
     setSelected(id);
@@ -2066,13 +2306,25 @@ function App() {
     setRevisions(null);
     setFullscreenIssue(null);
     if (!reading) libraryBeforeReading.current = libraryOpen;
+    closeSettings();
     setLibraryOpen(false);
-    if (innerWidth <= 600 || (innerHeight <= 500 && innerWidth <= 1000))
+    if (
+      mobileStudio ||
+      innerWidth <= 600 ||
+      (innerHeight <= 500 && innerWidth <= 1000)
+    )
       setImmersive(true);
     setReading(true);
   }
+  const radialImage = useMemo(() => {
+    try { return remote.current.manualCode ? makeTeleoCode(remote.current.manualCode) : ""; }
+    catch { return ""; }
+  }, [invite]);
+  const radialActive = Boolean(radialImage && !standardQR);
+  const pairLanguage = locale;
+  const pairText = (en: string, uk: string, ru: string) => pairLanguage === "ru" ? ru : pairLanguage === "uk" ? uk : en;
   async function showConnection() {
-    setSettingsOpen(false);
+    closeSettings();
     if (remoteStatus !== null) setPairOpen(true);
     else await connect();
   }
@@ -2080,10 +2332,11 @@ function App() {
     endRemote();
     const generation = pairGeneration.current;
     setPairOpen(true);
-    setSettingsOpen(false);
+    closeSettings();
     setInvite("");
     setQR("");
     setQRState("loading");
+    setStandardQR(false);
     try {
       setRemoteStatus("connecting");
       const url = await remote.current.host();
@@ -2096,6 +2349,7 @@ function App() {
         pairGeneration.current++;
         setQRState("idle");
         remote.current.close();
+        setApproval(false);
         setRemoteStatus("expired");
         setInvite("");
         setQR("");
@@ -2136,26 +2390,13 @@ function App() {
     fn: () => void,
     primary = false,
     disabled = false,
-    icon?: IconName,
   ) => (
     <button
-      className={
-        (primary ? "primary" : "") +
-        (icon ? " document-action document-action-" + key : "")
-      }
-      aria-label={icon ? t(key) : undefined}
-      title={icon ? t(key) : undefined}
+      className={primary ? "primary" : undefined}
       disabled={disabled}
       onClick={fn}
     >
-      {icon ? (
-        <>
-          <Icon name={icon} />
-          <span>{t(key)}</span>
-        </>
-      ) : (
-        t(key)
-      )}
+      {t(key)}
     </button>
   );
   const lang = (
@@ -2171,6 +2412,7 @@ function App() {
       <input
         type="checkbox"
         checked={previewAllowed}
+        aria-label={t("allowPreview")}
         disabled={previewPending}
         aria-busy={previewPending}
         onChange={(e) => {
@@ -2185,108 +2427,46 @@ function App() {
           }
         }}
       />
-      {t("allowPreview")}
+      <span className="pair-preview-text">
+        <strong>{t("pairPreviewTitle")}</strong>
+        <small>{t("pairPreviewDescription")}</small>
+      </span>
     </label>
   );
+  function closeSettings() {
+    setSettingsOpen(false);
+    setLearn(null);
+    setTesting(false);
+  }
+  function openSettings() {
+    if (reading) editMode();
+    setPanel("library");
+    setLibraryOpen(true);
+    setSettingsOpen(true);
+  }
+  useEffect(() => {
+    if (reading || !libraryOpen || route !== "/studio") {
+      setSettingsOpen(false);
+      setLearn(null);
+      setTesting(false);
+    }
+  }, [reading, libraryOpen, route]);
   const settingsContent = (
-    <aside className="settings">
-      <h2>{t("settings")}</h2>
-      <div className="settings-language">
-        <span>{t("language")}</span>
-        {lang}
-      </div>
-      <section className="appearance-content">
-        <div className="appearance-row">
-          <button
-            type="button"
-            className="picker-trigger"
-            aria-label={t("readingAppearance")}
-            title={t("readingAppearanceHelp")}
-            disabled={!current}
-            onClick={() =>
-              pref({
-                appearance:
-                  current?.preferences.appearance === "light"
-                    ? "dark"
-                    : "light",
-              })
-            }
-          >
-            <span className="appearance-symbol">
-              <Icon name="sun" />
-            </span>
-            <span>
-              <strong>{t("readingAppearance")}</strong>
-              <small>
-                {t(
-                  current?.preferences.appearance === "light"
-                    ? "light"
-                    : "dark",
-                )}
-              </small>
-            </span>
-          </button>
-        </div>
-        <div className="appearance-row">
-          <button
-            type="button"
-            className="picker-trigger"
-            aria-label={t("interfaceTheme")}
-            title={t("interfaceThemeHelp")}
-            onClick={() =>
-              setTheme(
-                theme === "system"
-                  ? "light"
-                  : theme === "light"
-                    ? "dark"
-                    : "system",
-              )
-            }
-          >
-            <span className="appearance-symbol">
-              <Icon name="monitor" />
-            </span>
-            <span>
-              <strong>{t("interfaceTheme")}</strong>
-              <small>
-                {t(
-                  theme === "light"
-                    ? "light"
-                    : theme === "dark"
-                      ? "dark"
-                      : "system",
-                )}
-              </small>
-            </span>
-          </button>
-        </div>
-      </section>
+    <section
+      className="settings library-settings-content"
+      aria-label={t("appSettings")}
+    >
+      <LanguageList value={locale} onChange={setLocale} label={t("language")} />
       <details className="voice-settings">
         <summary>{t("voiceFollow")}</summary>
-        <p>{t(voiceFollowSupported() ? "voiceHelp" : "voiceUnsupported")}</p>
         {voiceSourcePicker}
-        {(voiceFollowSupported() || voiceSource === "phone") && (
-          <label>
-            {t("voiceLanguage")}
-            <TeleoSelect
-              label={t("voiceLanguage")}
-              value={voiceLanguage}
-              onChange={(value) => {
-                setVoiceLanguage(value);
-                if (voice.running) stopVoice();
-              }}
-              options={[
-                { value: "auto", label: t("voiceAuto") },
-                { value: "uk-UA", label: "Українська" },
-                { value: "ru-RU", label: "Русский" },
-                { value: "en-US", label: "English (US)" },
-                { value: "en-GB", label: "English (UK)" },
-              ]}
-            />
-          </label>
-        )}
+        <p>{t("voiceHelp")}</p>
         <p className="voice-privacy">
-          {t(macSpeechAvailable() ? "voiceMacPrivacy" : "voicePrivacy")}
+          {t(
+            mode.kind === "apple" || mode.kind === "vosk"
+              ? "voiceMacPrivacy"
+              : "voicePrivacy",
+          )}
         </p>
       </details>
       <details>
@@ -2381,11 +2561,7 @@ function App() {
               if (result.selected) {
                 setSelected(result.selected.scriptId);
                 setPanel("editor");
-                document
-                  .querySelectorAll<HTMLElement>(
-                    ".top-settings [popover]:popover-open",
-                  )
-                  .forEach((el) => el.hidePopover());
+                closeSettings();
                 dismissTransient();
               }
             } catch {
@@ -2393,20 +2569,18 @@ function App() {
             }
           }}
         >
+          <Icon name="book" />
           {t("openDemo")}
         </button>
         <button
           disabled={!current}
           onClick={() => {
-            document
-              .querySelectorAll<HTMLElement>(
-                ".top-settings [popover]:popover-open",
-              )
-              .forEach((el) => el.hidePopover());
+            closeSettings();
             if (reading) editMode();
             setTour(true);
           }}
         >
+          <Icon name="tour" />
           {t("tourReplay")}
         </button>
         <label className="check">
@@ -2430,20 +2604,32 @@ function App() {
         </label>
         <p>{t("autoDemoHelp")}</p>
       </section>
+      {desktop && (
+        <button
+          className="policy-link"
+          onClick={() => {
+            closeSettings();
+            setPrivacyOpen(true);
+          }}
+        >
+          {t("privacyTitle")}
+        </button>
+      )}
       <footer className="settings-about">
         <p className="settings-version">
           <span>{t("version")}</span>
           <span>{appVersion}</span>
         </p>
-        <p className="settings-credit">Developed by MORPHINE</p>
+        {!desktop && <p className="settings-credit">Developed by MORPHINE</p>}
       </footer>
-    </aside>
+    </section>
   );
 
   useEffect(() => {
     const control = createReaderFullscreen(
       document,
       (active) => {
+        setNativeFull(active);
         setImmersive(active);
         setFullscreenIssue(null);
       },
@@ -2464,7 +2650,7 @@ function App() {
       fullscreenControl.current?.exit();
       return;
     }
-    if (immersive) {
+    if (immersive && fullscreenIssue) {
       setImmersive(false);
       setFullscreenIssue(null);
       return;
@@ -2472,38 +2658,75 @@ function App() {
     setImmersive(true);
     fullscreenControl.current?.enter(readerRoot.current);
   };
-  const settingsPopover = (
-    <Popover
-      kind="dialog"
-      width={320}
-      maxHeight={1000}
-      className="top-settings"
-      label={t("settings")}
-      trigger={<Icon name="settings" />}
-      triggerClassName="icon-button"
-      onOpenChange={(open) => {
-        setSettingsOpen(open);
-        if (!open) {
-          setLearn(null);
-          setTesting(false);
-        }
-      }}
-    >
-      {settingsContent}
-    </Popover>
-  );
+  const expandedReader = nativeFull || (immersive && !!fullscreenIssue);
+  const fullLabel = expandedReader
+    ? macLabel(locale, "collapse")
+    : t("fullscreen");
+  useEffect(() => {
+    if (!desktop) return;
+    const action = (event: Event) => {
+      if (settingsOpen && (event as CustomEvent).detail === "settings") {
+        closeSettings();
+        return;
+      }
+      if (
+        route !== "/studio" ||
+        !libraryLoaded ||
+        document.querySelector("dialog[open]") ||
+        tour
+      )
+        return;
+      const name = (event as CustomEvent).detail;
+      if (name === "help") {
+        if (reading && engine.playing) command({ action: "pause" });
+        setMacHelp(true);
+        return;
+      }
+      if (name === "settings") {
+        openSettings();
+        return;
+      }
+      if (name === "export" || name === "exportJSON" || name === "backup") {
+        if (name === "backup" && scripts.length)
+          download("Teleo.json", exportBundle(scripts), "application/json");
+        else documentActions.find(([key]) => key === name)?.[2]();
+        return;
+      }
+      if (name === "new") {
+        if (reading) editMode();
+        void add();
+      }
+      if (name === "import") {
+        if (settingsOpen) {
+          closeSettings();
+          requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLInputElement>(".library input[type=file]")
+              ?.click(),
+          );
+        } else
+          document
+            .querySelector<HTMLInputElement>(".library input[type=file]")
+            ?.click();
+      }
+    };
+    window.addEventListener("teleo-menu", action);
+    return () => window.removeEventListener("teleo-menu", action);
+  });
   const saveProblem = status === "saveError" || status === "saveConflict";
-  const documentMeta = [
-    t(
-      status === "saving"
-        ? "saving"
-        : saveProblem
-          ? "notSavedShort"
-          : "savedShort",
-    ),
-    `${new Intl.NumberFormat(locale).format(wordCount)} ${t("words")}`,
-    `${duration} ${t("minutesShort")}`,
-  ].join(" · ");
+  const saveLabel = t(
+    status === "saving"
+      ? "saving"
+      : saveProblem
+        ? "notSavedShort"
+        : "savedShort",
+  );
+  const lengthLabel = scriptMeta(
+    locale,
+    wordCount,
+    current?.preferences.speed || 1,
+  );
+  const documentMeta = saveLabel + " · " + lengthLabel;
   const documentActions: [Key, IconName, () => void][] = current
     ? [
         [
@@ -2513,22 +2736,28 @@ function App() {
         ],
         [
           "export",
-          "import",
+          "file",
           () => download((current.title || "teleo") + ".txt", current.body),
         ],
         [
           "exportJSON",
-          "file",
+          "json",
           () =>
             download("teleo.json", exportBundle([current]), "application/json"),
         ],
         [
           "versions",
-          "restart",
+          "history",
           () => {
             void flush()
               .then(() => storage.revisions(current.scriptId))
-              .then(setRevisions)
+              .then((list) => {
+                setRevisions(list);
+                if (mobileStudio) {
+                  setLibraryOpen(false);
+                  setPanel("editor");
+                }
+              })
               .catch(() => setStatus("saveError"));
           },
         ],
@@ -2539,37 +2768,166 @@ function App() {
         ],
       ]
     : [];
+
+  const editorTools = current ? (
+    <EditorTools
+      area={bodyArea}
+      t={t}
+      locale={locale}
+      speed={current.preferences.speed || 1}
+      onFind={openFind}
+      onRename={() =>
+        setActionDialog({
+          kind: "renameScript",
+          id: current.scriptId,
+          initial: current.title,
+        })
+      }
+      documentItems={
+        mobileStudio ? undefined : (
+          <>
+            <div className="tools-heading" role="presentation">
+              {t("documentActions")}
+            </div>
+            {documentActions.map(([key, , run]) => (
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                key={key}
+                className={
+                  "tools-item tools-item-row" +
+                  (key === "delete" ? " danger" : "")
+                }
+                onClick={() => setTimeout(run)}
+              >
+                <strong>{t(key)}</strong>
+              </button>
+            ))}
+            <div className="tools-heading" role="presentation">
+              {t("folder")}
+            </div>
+            <div
+              className="tools-chips"
+              role="group"
+              aria-label={t("scriptFolder")}
+            >
+              {[
+                { id: "", title: t("noFolder") },
+                ...folders.map((f) => ({
+                  id: f.folderId,
+                  title: f.title,
+                })),
+              ].map((f) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  key={f.id || "none"}
+                  className={
+                    "tools-chip" +
+                    ((current.folderId || "") === f.id ? " selected" : "")
+                  }
+                  aria-current={(current.folderId || "") === f.id || undefined}
+                  onClick={() => edit({ folderId: f.id || undefined })}
+                >
+                  {f.title}
+                </button>
+              ))}
+            </div>
+          </>
+        )
+      }
+    />
+  ) : null;
+  const actionToolbar = current ? (
+    <div
+      className="document-actions"
+      role="toolbar"
+      aria-label={t("documentActions")}
+    >
+      {documentActions.map(([key, icon, run]) => {
+        if (key === "exportJSON") return null;
+        if (key === "export")
+          return (
+            <Popover
+              key={key}
+              className="export-picker"
+              triggerClassName="document-action document-action-export"
+              width={188}
+              align="center"
+              label={t("exportMenu")}
+              trigger={<Icon name="export" />}
+            >
+              {documentActions
+                .filter(([k]) => k === "export" || k === "exportJSON")
+                .map(([k, glyph, save]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={save}
+                  >
+                    <Icon name={glyph} />
+                    {k === "export" ? t("exportText") : "JSON"}
+                  </button>
+                ))}
+            </Popover>
+          );
+        return (
+          <React.Fragment key={key}>
+            {key === "delete" && (
+              <TeleoSelect
+                className="editor-folder"
+                triggerIcon={<Icon name="folder" />}
+                align="center"
+                label={t("scriptFolder")}
+                value={current.folderId || ""}
+                onChange={(value) => edit({ folderId: value || undefined })}
+                options={[
+                  { value: "", label: t("noFolder") },
+                  ...folders.map((f) => ({
+                    value: f.folderId,
+                    label: f.title,
+                  })),
+                ]}
+              />
+            )}
+            <IconButton
+              className={"document-action document-action-" + key}
+              name={icon}
+              label={t(key)}
+              onClick={run}
+            />
+          </React.Fragment>
+        );
+      })}
+    </div>
+  ) : null;
   return (
     <>
       <div
+        ref={shellRoot}
         className={
+          (desktop ? "mac " : "") +
+          (mobileStudio || camera.state !== "off" ? "mobile-studio " : "") +
           "app-shell route-" +
           route.slice(1) +
           (libraryOpen ? " library-open" : " library-collapsed") +
           (reading ? " prompting" : "") +
           (immersive ? " immersive" : "") +
-          " theme-" +
-          theme
+          " theme-dark"
         }
       >
         {route !== "/remote" && (
-          <header className={route === "/studio" ? "topbar" : undefined}>
+          <header
+            inert={reading && immersive}
+            className={route === "/studio" ? "topbar" : undefined}
+          >
             {route === "/studio" ? (
               <>
                 <div className="topbar-start">
-                  <IconButton
-                    className="topbar-library"
-                    name="library"
-                    label={t("library")}
-                    active={libraryOpen}
-                    onClick={() => {
-                      if (reading) {
-                        exitReader();
-                        setLibraryOpen(true);
-                      } else setLibraryOpen(!libraryOpen);
-                      setPanel("library");
-                    }}
-                  />
                   <Wordmark playful />
                 </div>
                 <div className="topbar-title">
@@ -2580,6 +2938,11 @@ function App() {
                     value={selected}
                     onChange={(id) => {
                       void flush();
+                      if (
+                        reading &&
+                        !readable(scripts.find((s) => s.scriptId === id)?.body)
+                      )
+                        editMode();
                       setSelected(id);
                       setRevisions(null);
                     }}
@@ -2597,13 +2960,21 @@ function App() {
                           className={
                             "topbar-meta" + (saveProblem ? " error" : "")
                           }
+                          title={documentMeta}
                         >
-                          {documentMeta}
+                          {saveLabel}
+                          <span className="script-length">
+                            {" "}
+                            · {lengthLabel}
+                          </span>
                         </span>
                       )
                     }
                   />
                 </div>
+                {mobileStudio && !reading && current && !libraryOpen && (
+                  <div className="mobile-top-tools">{editorTools}</div>
+                )}
                 <div className="topbar-end">
                   <IconButton
                     className={
@@ -2615,27 +2986,48 @@ function App() {
                     disabled={!current}
                     onClick={() => void showConnection()}
                   />
-                  {settingsPopover}
                   <button
                     type="button"
                     className={"topbar-read" + (reading ? " reading" : "")}
-                    disabled={!current}
-                    onClick={() => (reading ? editMode() : void startReader())}
+                    aria-label={reading ? t("exit") : t("read")}
+                    disabled={!current || (!reading && !readable(current.body))}
+                    title={
+                      reading
+                        ? t("exit")
+                        : !readable(current?.body)
+                          ? macLabel(locale, "empty")
+                          : t("read")
+                    }
+                    onClick={() =>
+                      reading ? exitReader() : void startReader()
+                    }
                   >
                     {/* Two icons, not one recolored: WebKit can keep the old color. */}
                     {reading ? (
-                      <Icon key="editor" name="pencil" />
+                      <Icon key="editor" name="back" />
                     ) : (
                       <Icon key="read" name="play" />
                     )}
-                    <span>{t(reading ? "editor" : "read")}</span>
+                    <span>{reading ? t("exit") : t("read")}</span>
                   </button>
+                  {!reading && (
+                    <IconButton
+                      className="topbar-library"
+                      name="library"
+                      label={t("library")}
+                      active={libraryOpen}
+                      onClick={() => {
+                        if (libraryOpen) closeSettings();
+                        setLibraryOpen(!libraryOpen);
+                        setPanel("library");
+                      }}
+                    />
+                  )}
                 </div>
               </>
             ) : (
               <>
                 <Wordmark />
-                {settingsPopover}
               </>
             )}
           </header>
@@ -2691,6 +3083,27 @@ function App() {
             </button>
           </div>
         </Sheet>
+        <Dictation
+          open={dictationOpen && mobileStudio && !reading}
+          t={t}
+          language={recognitionLanguage(current?.body || "")}
+          onClose={() => setDictationOpen(false)}
+          onInsert={(text) => {
+            const target = dictationSelection.current;
+            const doc = currentRef.current;
+            if (target && doc?.scriptId === target.id) {
+              const prefix = doc.body.slice(0, target.start);
+              const suffix = doc.body.slice(target.end);
+              const inserted =
+                (prefix && !/\s$/.test(prefix) ? " " : "") +
+                text +
+                (suffix && !/^\s/.test(suffix) ? " " : "");
+              edit({ body: prefix + inserted + suffix });
+              void flush();
+            }
+            setDictationOpen(false);
+          }}
+        />
         {notice && (
           <div role="alert" className="banner">
             {t(notice)} {button("close", () => setNotice(null))}
@@ -2714,6 +3127,11 @@ function App() {
               return remote.current.voice(frame);
             }}
             status={remoteStatus}
+            onPairCode={async (code) => {
+              lastAck.current = "";
+              setNotice(null);
+              await remote.current.controllerCode(code);
+            }}
             state={remoteState}
             preview={receiver.current}
             language={lang}
@@ -2740,26 +3158,6 @@ function App() {
               (!current ? " no-script" : "")
             }
           >
-            <LibraryPanel
-              t={t}
-              locale={locale}
-              scripts={scripts}
-              trash={trash}
-              folders={folders}
-              selected={selected}
-              search={search}
-              folder={folder}
-              ready={libraryLoaded}
-              onClose={() => setLibraryOpen(false)}
-              onCreate={() => void add()}
-              onSearch={setSearch}
-              onFolder={setFolder}
-              onOpen={openLibraryScript}
-              onOpenLast={() => void openLastScript()}
-              onAction={setActionDialog}
-              onImport={(file) => void importFile(file)}
-              onRestore={restoreTrashScript}
-            />
             {current ? (
               <>
                 <section className="editor">
@@ -2774,87 +3172,19 @@ function App() {
                     </span>
                     <div className="editor-heading">
                       <h2>{t("editorHeading")}</h2>
-                      <p id="editor-hint">{t("editorHint")}</p>
+                      <p id="editor-hint">
+                        {readable(current.body)
+                          ? t("editorHint")
+                          : macLabel(locale, "empty")}
+                      </p>
                       <span className="editor-meta" aria-hidden="true">
                         {documentMeta}
                       </span>
                     </div>
                     <div className="editor-top-end">
-                      <EditorTools
-                        area={bodyArea}
-                        t={t}
-                        locale={locale}
-                        speed={current.preferences.speed || 1}
-                        onFind={openFind}
-                        documentItems={
-                          <>
-                            <div className="tools-heading" role="presentation">
-                              {t("documentActions")}
-                            </div>
-                            {documentActions.map(([key, , run]) => (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                tabIndex={-1}
-                                key={key}
-                                className={
-                                  "tools-item tools-item-row" +
-                                  (key === "delete" ? " danger" : "")
-                                }
-                                onClick={() => setTimeout(run)}
-                              >
-                                <strong>{t(key)}</strong>
-                              </button>
-                            ))}
-                            <div className="tools-heading" role="presentation">
-                              {t("folder")}
-                            </div>
-                            <div
-                              className="tools-chips"
-                              role="group"
-                              aria-label={t("scriptFolder")}
-                            >
-                              {[
-                                { id: "", title: t("noFolder") },
-                                ...folders.map((f) => ({
-                                  id: f.folderId,
-                                  title: f.title,
-                                })),
-                              ].map((f) => (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  tabIndex={-1}
-                                  key={f.id || "none"}
-                                  className={
-                                    "tools-chip" +
-                                    ((current.folderId || "") === f.id
-                                      ? " selected"
-                                      : "")
-                                  }
-                                  aria-current={
-                                    (current.folderId || "") === f.id ||
-                                    undefined
-                                  }
-                                  onClick={() =>
-                                    edit({ folderId: f.id || undefined })
-                                  }
-                                >
-                                  {f.title}
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        }
-                      />
+                      {!mobileStudio && editorTools}
                     </div>
                   </div>
-                  <input
-                    className="title-input"
-                    aria-label={t("title")}
-                    value={current.title}
-                    onChange={(e) => edit({ title: e.target.value })}
-                  />
                   {findOpen && (
                     <FindBar
                       key={current.scriptId}
@@ -2863,53 +3193,49 @@ function App() {
                       onClose={() => setFindOpen(false)}
                     />
                   )}
-                  <textarea
-                    ref={bodyArea}
-                    aria-label={t("body")}
-                    aria-describedby="editor-hint"
-                    placeholder={t("bodyPlaceholder")}
-                    value={current.body}
-                    onChange={(e) => edit({ body: e.target.value })}
-                    onBlur={() => void flush()}
-                    onKeyDown={(e) => {
-                      if (
-                        (e.metaKey || e.ctrlKey) &&
-                        !e.altKey &&
-                        e.key.toLowerCase() === "f"
-                      ) {
-                        e.preventDefault();
-                        openFind();
-                      }
-                    }}
-                  />
-                  <div
-                    className="document-actions"
-                    role="toolbar"
-                    aria-label={t("documentActions")}
-                  >
-                    {documentActions.map(([key, icon, run]) => (
-                      <React.Fragment key={key}>
-                        {button(key, run, false, false, icon)}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                  <label>
-                    {t("folder")}
-                    <TeleoSelect
-                      label={t("scriptFolder")}
-                      value={current.folderId || ""}
-                      onChange={(value) =>
-                        edit({ folderId: value || undefined })
-                      }
-                      options={[
-                        { value: "", label: t("noFolder") },
-                        ...folders.map((f) => ({
-                          value: f.folderId,
-                          label: f.title,
-                        })),
-                      ]}
+                  <div className="script-page">
+                    <textarea
+                      ref={bodyArea}
+                      aria-label={t("body")}
+                      aria-describedby="editor-hint"
+                      placeholder={t("bodyPlaceholder")}
+                      value={current.body}
+                      onChange={(e) => edit({ body: e.target.value })}
+                      onBlur={() => void flush()}
+                      onKeyDown={(e) => {
+                        if (
+                          (e.metaKey || e.ctrlKey) &&
+                          !e.altKey &&
+                          e.key.toLowerCase() === "f"
+                        ) {
+                          e.preventDefault();
+                          openFind();
+                        }
+                      }}
                     />
-                  </label>
+                  </div>
+                  {!mobileStudio && actionToolbar}
+                  {mobileStudio && (
+                    <div className="mobile-dictation-footer">
+                      <span>{t("dictationHint")}</span>
+                      <IconButton
+                        name="microphone"
+                        label={t("dictation")}
+                        onClick={() => {
+                          dictationSelection.current = {
+                            id: current.scriptId,
+                            start:
+                              bodyArea.current?.selectionStart ??
+                              current.body.length,
+                            end:
+                              bodyArea.current?.selectionEnd ??
+                              current.body.length,
+                          };
+                          setDictationOpen(true);
+                        }}
+                      />
+                    </div>
+                  )}
                   {revisions && (
                     <section className="revision-panel">
                       {button("close", () => setRevisions(null))}
@@ -2946,6 +3272,33 @@ function App() {
                 {button("newScript", () => void add(), true, !libraryLoaded)}
               </section>
             )}
+            <LibraryPanel
+              t={t}
+              locale={locale}
+              scripts={scripts}
+              trash={trash}
+              folders={folders}
+              selected={selected}
+              search={search}
+              folder={folder}
+              ready={libraryLoaded}
+              settingsOpen={settingsOpen}
+              settingsContent={settingsContent}
+              mobileActions={mobileStudio ? actionToolbar : undefined}
+              onOpenSettings={openSettings}
+              onCloseSettings={closeSettings}
+              onCreate={() => void add()}
+              onSearch={setSearch}
+              onFolder={setFolder}
+              onOpen={openLibraryScript}
+              onOpenLast={() => void openLastScript()}
+              onAction={setActionDialog}
+              onImport={(file) => {
+                if (reading) editMode();
+                void importFile(file);
+              }}
+              onRestore={restoreTrashScript}
+            />
           </main>
         ) : (
           <main className="prose">
@@ -2956,37 +3309,40 @@ function App() {
           <section
             ref={readerRoot}
             className={
-              "reader " +
-              current.preferences.appearance +
-              (controlsVisible ? "" : " quiet") +
+              "reader dark" +
+              (controlsVisible ||
+              camera.state !== "off" ||
+              (!engine.playing && !voiceOn)
+                ? ""
+                : " quiet") +
               (engine.playing ? " is-playing" : "") +
-              (voiceOn ? " is-listening" : "")
+              (voiceOn ? " is-listening" : "") +
+              (camera.state !== "off"
+                ? " camera-mode" + (camera.nearLens ? " camera-near-lens" : "")
+                : "")
             }
             aria-label={t("read")}
             onPointerMove={showControls}
             onClick={showControls}
           >
             <div className="reader-top">
-              <button
-                type="button"
-                className="reader-exit"
-                aria-label={t("exit")}
-                onClick={exitReader}
-              >
-                <Icon name="close" />
-                <span>{t("exit")}</span>
-              </button>
-              <span className="reader-script-title">
-                {current.title || t("untitled")}
-              </span>
-              {engine.playing && (
-                <IconButton
-                  name="pause"
-                  label={t("pause")}
-                  className="reader-pause"
-                  onClick={() => command({ action: "pause" })}
-                />
+              {(immersive || mobileStudio) && (
+                <button
+                  type="button"
+                  className="reader-exit"
+                  title={t("exit")}
+                  aria-label={t("exit")}
+                  onClick={exitReader}
+                >
+                  <Icon name="back" />
+                  <span>{t("exit")}</span>
+                </button>
               )}
+              <span className="reader-script-title">
+                {!mobileStudio && immersive
+                  ? current.title || t("untitled")
+                  : ""}
+              </span>
               {voiceOn && voiceSource === "local" && (
                 <span className={"voice-status " + voiceStatus} role="status">
                   <span className="voice-dot" aria-hidden="true" />
@@ -2997,44 +3353,82 @@ function App() {
                   )}
                 </span>
               )}
-              {(voiceFollowSupported() ||
-                remoteStatus === "connected" ||
-                voiceSource === "phone") &&
-                voiceSourcePicker}
-              {(voiceFollowSupported() || voiceSource === "phone") && (
-                <IconButton
-                  name="microphone"
-                  label={t(voiceOn ? "voiceFollowStop" : "voiceFollow")}
-                  active={voiceOn}
-                  className="reader-voice"
-                  onClick={() => (voiceOn ? stopVoice() : startVoice())}
-                />
-              )}
+              <Popover
+                kind="dialog"
+                width={300}
+                maxHeight={480}
+                align="end"
+                className="voice-source-picker"
+                label={macLabel(locale, "voiceMenu")}
+                trigger={
+                  <>
+                    {mobileStudio ? (
+                      <Icon name="settings" />
+                    ) : (
+                      <span>{macLabel(locale, "voiceShort")}</span>
+                    )}
+                    <Icon name="chevron" />
+                  </>
+                }
+              >
+                {voiceSourcePicker}
+              </Popover>
               <IconButton
-                name="fullscreen"
-                label={t("fullscreen")}
-                active={immersive}
+                name="microphone"
+                label={t(voiceOn ? "voiceFollowStop" : "voiceFollow")}
+                active={voiceOn}
+                title={mode.ready ? undefined : voiceHint}
+                className="reader-voice"
+                onClick={() => (voiceOn ? stopVoice() : startVoice())}
+              />
+              <IconButton
+                name={expandedReader ? "shrink" : "fullscreen"}
+                label={fullLabel}
+                className="compact-fullscreen"
+                active={expandedReader}
                 onClick={toggleFullscreen}
               />
-              {immersive && (
-                <Popover
-                  kind="dialog"
-                  width={320}
-                  maxHeight={1000}
-                  className="top-settings"
-                  label={t("settings")}
-                  trigger={<Icon name="settings" />}
-                  triggerClassName="icon-button"
-                  onOpenChange={(open) => {
-                    setSettingsOpen(open);
-                    if (!open) {
-                      setLearn(null);
-                      setTesting(false);
-                    }
-                  }}
-                >
-                  {settingsContent}
-                </Popover>
+              {(mobileStudio || camera.state !== "off") && (
+                <>
+                  <IconButton
+                    name="camera"
+                    label={t(
+                      camera.state === "off" ? "cameraOpen" : "cameraClose",
+                    )}
+                    active={camera.state !== "off"}
+                    className="reader-camera"
+                    onClick={() => {
+                      rememberGeometry();
+                      if (camera.state === "off") {
+                        if (voiceOn) stopVoice();
+                        void camera.open();
+                      } else if (camera.close(t("cameraDiscard"))) stopVoice();
+                    }}
+                  />
+                  {camera.state !== "off" && (
+                    <IconButton
+                      name={
+                        camera.state === "recording" ? "stopRecord" : "record"
+                      }
+                      label={t(
+                        camera.state === "recording"
+                          ? "cameraStop"
+                          : "cameraRecord",
+                      )}
+                      active={camera.state === "recording"}
+                      disabled={
+                        camera.state !== "preview" &&
+                        camera.state !== "recording"
+                      }
+                      className="reader-record"
+                      onClick={() =>
+                        camera.state === "recording"
+                          ? camera.stop()
+                          : camera.record()
+                      }
+                    />
+                  )}
+                </>
               )}
             </div>
             {voiceSource === "phone" &&
@@ -3069,6 +3463,7 @@ function App() {
               </p>
             )}
             <div className="reader-stage">
+              {camera.state !== "off" && <CameraPreview camera={camera} />}
               <div
                 className={
                   "reading-viewport" +
@@ -3078,7 +3473,7 @@ function App() {
                 }
                 style={
                   {
-                    "--focus-position": `${focusPosition}%`,
+                    "--focus-position": `${camera.state !== "off" && camera.nearLens ? 18 : focusPosition}%`,
                   } as React.CSSProperties
                 }
                 ref={viewport}
@@ -3114,14 +3509,23 @@ function App() {
                 </article>
               </div>
               {current.preferences.focusLine && (
-                <div className="guide" style={{ top: `${focusPosition}%` }} />
+                <div
+                  className="guide"
+                  style={{
+                    top: `${camera.state !== "off" && camera.nearLens ? 18 * (innerWidth > innerHeight && innerHeight <= 520 ? 1 : 0.46) : focusPosition}%`,
+                  }}
+                />
               )}
               {engine.countdown > 0 && (
                 <div className="countdown">{Math.ceil(engine.countdown)}</div>
               )}
             </div>
+            {(mobileStudio || camera.state !== "off") && (
+              <CameraStatus camera={camera} t={t} />
+            )}
             <ReaderDock
-              hidden={voiceOn}
+              fullLabel={fullLabel}
+              expandedReader={expandedReader}
               letterSpacing={letterSpacing}
               setLetterSpacing={setLetterSpacing}
               moveLine={(direction) => {
@@ -3164,17 +3568,62 @@ function App() {
             />
           </section>
         )}
+        {privacyOpen && (
+          <Sheet
+            open={privacyOpen}
+            className="mac-help"
+            title={t("privacyTitle")}
+            closeLabel={t("close")}
+            onClose={() => setPrivacyOpen(false)}
+          >
+            <div className="mac-help-body">
+              <p>{t("privacyBody")}</p>
+              <p>{t("privacyRemote")}</p>
+              <p>{t("privacyVoice")}</p>
+            </div>
+          </Sheet>
+        )}
+        {desktop && macHelp && (
+          <Sheet
+            open={macHelp}
+            className="mac-help"
+            title={t("help")}
+            closeLabel={t("close")}
+            onClose={() => setMacHelp(false)}
+          >
+            <div className="mac-help-body">
+              <h3>{t("editor")}</h3>
+              <p>{macLabel(locale, "helpEditor")}</p>
+              <h3>{t("read")}</h3>
+              <p>
+                {t("tourReadBody")} {macLabel(locale, "helpExit")}
+              </p>
+              <h3>{macLabel(locale, "remote")}</h3>
+              <p>
+                {t("tourPhoneBody")} {macLabel(locale, "helpRemote")}
+              </p>
+              <h3>{t("voiceFollow")}</h3>
+              <p>{t("voiceHelp")}</p>
+            </div>
+          </Sheet>
+        )}
         {pairOpen && (
           <Sheet
             open={pairOpen}
             className="pairing-sheet"
             title={t("remoteConnection")}
             closeLabel={t("close")}
-            onClose={() => setPairOpen(false)}
+            onClose={() =>
+              desktop &&
+              (approval ||
+                remoteStatus === "waiting" ||
+                remoteStatus === "connecting")
+                ? cancelInvite()
+                : setPairOpen(false)
+            }
           >
             <div className="pairing-composition">
               <div className="pair-panel">
-                <Wordmark className="pairing-brand" />
                 <h3>
                   {t(
                     remoteStatus === "connected" ||
@@ -3185,73 +3634,145 @@ function App() {
                         : "pairTitle",
                   )}
                 </h3>
-                <p className="pair-helper">
-                  {t(
-                    remoteStatus === "connected" ||
-                      remoteStatus === "reconnecting"
-                      ? "previewSettingHelp"
-                      : pairingIssue
-                        ? pairingIssue === "localPairingOnly"
-                          ? "pairLocal"
-                          : pairingIssue
-                        : "pairHelper",
-                  )}
-                </p>
-                {invite &&
+                {approval ? (
+                  <p className="pair-helper">{t("approval")}</p>
+                ) : (
+                  <p className="pair-helper">
+                    {radialActive && invite && (remoteStatus === "waiting" || remoteStatus === "connecting")
+                      ? pairText("Open Teleo on your iPhone, scan the code and confirm on Mac.", "Відкрийте Teleo на iPhone, скануйте код і підтвердьте на Mac.", "Откройте Teleo на iPhone, отсканируйте код и подтвердите на Mac.")
+                      : t(
+                      remoteStatus === "connected" ||
+                        remoteStatus === "reconnecting"
+                        ? "previewSettingHelp"
+                        : pairingIssue
+                          ? pairingIssue === "localPairingOnly"
+                            ? "pairLocal"
+                            : pairingIssue
+                          : "pairHelper",
+                    )}
+                  </p>
+                )}
+                {!approval &&
+                  invite &&
                   (remoteStatus === "waiting" ||
                     remoteStatus === "connecting") && (
-                    <>
+                    <div className="pair-visual">
                       {qrState === "ready" && (
                         <div className="qr-surface">
                           <img
-                            src={qr}
-                            alt={t("invite")}
-                            onError={() => setQRState("error")}
+                            src={radialActive ? radialImage : qr}
+                            alt={radialActive ? "Teleo Code" : t("invite")}
+                            onError={() => radialActive ? setStandardQR(true) : setQRState("error")}
                           />
                         </div>
+                      )}
+                      {qrState === "ready" && radialImage && (
+                        <button type="button" className="pair-code-switch" onClick={() => setStandardQR(!standardQR)}>
+                          {radialActive ? pairText("Use standard QR", "Звичайний QR-код", "Обычный QR-код") : "Teleo Code"}
+                        </button>
                       )}
                       {qrState === "loading" && (
                         <div className="qr-placeholder" aria-hidden="true">
                           <span className="pair-spinner" />
                         </div>
                       )}
-                    </>
+                      {!!remote.current.manualCode && (
+                        <div className="pair-manual">
+                          <span>{t("pairCodeTitle")}</span>
+                          <strong
+                            className="pair-digits"
+                            aria-label={
+                              t("pairCodeEnter") +
+                              ": " +
+                              remote.current.manualCode
+                            }
+                          >
+                            {remote.current.manualCode
+                              .split("")
+                              .map((digit, index) => (
+                                <span key={index}>{digit}</span>
+                              ))}
+                          </strong>
+                          <small>
+                            {t("pairCodeOpen")}{" "}
+                            <b>{new URL(invite).host}/remote</b>
+                          </small>
+                          <small>{t("pairCodeHint")}</small>
+                        </div>
+                      )}
+                    </div>
                   )}
+                {!approval && (
+                  <p className="pair-status" role="status">
+                    {t(
+                      qrState === "loading"
+                        ? "qrLoading"
+                        : remoteStatus === "waiting"
+                          ? "pairWaiting"
+                          : remoteStatus || "connecting",
+                    )}
+                  </p>
+                )}
                 {previewConsent}
-                <p className="pair-status" role="status">
-                  {t(
-                    qrState === "loading"
-                      ? "qrLoading"
-                      : remoteStatus === "waiting"
-                        ? "pairWaiting"
-                        : remoteStatus || "connecting",
-                  )}
-                </p>
+                {approval && (
+                  <div className="mac-approve">
+                    <button onClick={cancelInvite}>{t("deny")}</button>
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        remote.current.send({ type: "allow" });
+                        setApproval(false);
+                        setInvite("");
+                        setQR("");
+                        setRemoteStatus("connecting");
+                      }}
+                    >
+                      {t("allow")}
+                    </button>
+                  </div>
+                )}
                 {inviteDeadline > 0 && (
                   <span className="sr-only">{t("inviteLifetime")}</span>
                 )}
-                {invite &&
+                {!approval &&
+                  invite &&
                   (remoteStatus === "waiting" ||
                     remoteStatus === "connecting") && (
-                    <div className="invite-row">
-                      <a
-                        href={invite}
-                        aria-label={t("invite")}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {new URL(invite).origin}/remote
-                      </a>
-                      <IconButton
-                        name="copy"
-                        label={t("copy")}
+                    <div className="pair-actions">
+                      <button
+                        type="button"
+                        className="pair-copy"
+                        aria-label={t("pairCopyLink")}
+                        title={t("pairCopyLink")}
                         onClick={() => {
                           void navigator.clipboard
                             .writeText(invite)
                             .then(() => setNotice("copied"))
                             .catch(() => setNotice("unavailable"));
                         }}
-                      />
+                      >
+                        <Icon name="copy" />
+                        <span>{t("pairCopyLink")}</span>
+                      </button>
+                      <a
+                        className="pair-open-link"
+                        href={invite}
+                        aria-label={t("invite")}
+                        title={t("pairOpenLink")}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Icon name="export" />
+                      </a>
+                      {desktop && (
+                        <button
+                          type="button"
+                          className="pair-cancel"
+                          onClick={cancelInvite}
+                        >
+                          {macLabel(locale, "cancelInvite")}
+                        </button>
+                      )}
                     </div>
                   )}
                 {qrState === "error" && (

@@ -1,10 +1,11 @@
+import { renameCurrentScript } from "./helpers";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { dictionaries, type Locale } from "../../apps/web/src/i18n";
 
 /**
  * 1.4 top bar on every class of screen: nothing overlaps or leaves the screen,
  * the controls share one height, the title is centred where it is one row, the
- * library is pinned on iPad landscape, and the tour spotlights the real controls.
+ * library opens at the right on iPad landscape, and the tour spotlights the real controls.
  */
 type Screen = {
   name: string;
@@ -14,7 +15,7 @@ type Screen = {
   /** One row with the title centred (everything wider than a phone in portrait). */
   row: boolean;
   /** Library always shown, no toggle. */
-  pinned?: boolean;
+  wide?: boolean;
 };
 const screens: Screen[] = [
   {
@@ -23,7 +24,7 @@ const screens: Screen[] = [
     height: 1024,
     touch: true,
     row: true,
-    pinned: true,
+    wide: true,
   },
   {
     name: "iPad Pro portrait",
@@ -38,7 +39,7 @@ const screens: Screen[] = [
     height: 820,
     touch: true,
     row: true,
-    pinned: true,
+    wide: true,
   },
   {
     name: "iPad mini landscape",
@@ -46,7 +47,7 @@ const screens: Screen[] = [
     height: 744,
     touch: true,
     row: true,
-    pinned: true,
+    wide: true,
   },
   {
     name: "iPad mini portrait",
@@ -62,7 +63,7 @@ const screens: Screen[] = [
     height: 1000,
     touch: false,
     row: true,
-    pinned: true,
+    wide: true,
   },
   { name: "iPhone landscape", width: 844, height: 390, touch: true, row: true },
   {
@@ -122,7 +123,6 @@ const controls = [
   "header .brand",
   "header .script-selector .picker-trigger",
   "header .tour-remote",
-  "header .top-settings > .picker-trigger",
   "header .topbar-read",
 ];
 
@@ -130,16 +130,15 @@ async function checkBar(page: Page, s: Screen) {
   const boxes: [string, Rect][] = [];
   for (const sel of controls) {
     const el = page.locator(sel).first();
-    if (sel === ".topbar-library" && s.pinned) {
-      await expect(el).toBeHidden();
-      continue;
-    }
     await expect(el, sel).toBeVisible();
     const box = (await el.boundingBox())!;
     expect(box.x, sel).toBeGreaterThanOrEqual(0);
     expect(box.y, sel).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, sel).toBeLessThanOrEqual(s.width + 0.5);
-    if (sel !== "header .brand") expect(Math.round(box.height), sel).toBe(44);
+    if (sel !== "header .brand")
+      expect(Math.round(box.height), sel).toBe(
+        s.width >= 601 && s.width <= 820 ? 38 : 44,
+      );
     boxes.push([sel, box]);
   }
   for (let i = 0; i < boxes.length; i++)
@@ -153,6 +152,16 @@ async function checkBar(page: Page, s: Screen) {
   expect(editor.y).toBeGreaterThanOrEqual(header.y + header.height - 0.5);
   const title = boxes.find(([sel]) => sel.includes("script-selector"))![1];
   const read = boxes.find(([sel]) => sel.includes("topbar-read"))![1];
+  const ordered = [
+    "header .tour-remote",
+    "header .topbar-read",
+    ".topbar-library",
+  ];
+  for (let i = 1; i < ordered.length; i++) {
+    const left = boxes.find(([sel]) => sel === ordered[i - 1])![1];
+    const right = boxes.find(([sel]) => sel === ordered[i])![1];
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x + 0.5);
+  }
   if (s.row) {
     // One row: everything shares a centre line and the title sits mid-screen.
     for (const [sel, box] of boxes)
@@ -164,8 +173,8 @@ async function checkBar(page: Page, s: Screen) {
     await expect(page.locator(".editor-meta")).toBeHidden();
     await expect(page.locator("header .topbar-meta")).toBeVisible();
   } else {
-    // Portrait phone: the script picker and Read share the second row.
-    expect(Math.abs(title.y - read.y)).toBeLessThan(1);
+    // Portrait phone: actions share the first row, and the script spans the second.
+    expect(title.y).toBeGreaterThanOrEqual(read.y + read.height - 1);
     const brand = boxes.find(([sel]) => sel.includes("brand"))![1];
     expect(title.y).toBeGreaterThan(brand.y + brand.height - 1);
     await expect(page.locator(".editor-meta")).toBeVisible();
@@ -183,17 +192,30 @@ for (const s of screens)
     }
     // A very long title is cut, never pushed into the other controls.
     const { page, close } = await open(browser, s);
-    await page
-      .getByRole("textbox", { name: dictionaries.ru.title, exact: true })
-      .fill(
-        "Очень длинное название сценария для проверки верхней панели teleo",
-      );
+    await renameCurrentScript(
+      page,
+      dictionaries.ru,
+      "Очень длинное название сценария для проверки верхней панели teleo",
+    );
     await checkBar(page, s);
-    if (s.pinned) {
+    if (s.wide) {
       await expect(page.locator(".library")).toBeVisible();
+      const library = (await rect(page, ".library"))!;
+      const editor = (await rect(page, ".editor"))!;
+      expect(library.x).toBeGreaterThanOrEqual(editor.x + editor.width);
+      const read = await rect(page, "header .tour-remote");
+      const toggle = await rect(page, "header .topbar-library");
+      expect(Math.abs(library.x - read.x)).toBeLessThan(1);
+      expect(
+        Math.abs(library.x + library.width - toggle.x - toggle.width),
+      ).toBeLessThan(1);
       await expect(
-        page.locator(".library-heading > .icon-button"),
-      ).toBeHidden();
+        page.locator(
+          ".library-heading button:not(.library-search-toggle):not(.library-settings-toggle)",
+        ),
+      ).toHaveCount(0);
+      await page.locator(".topbar-library").click();
+      await expect(page.locator(".library")).toBeHidden();
     }
     await close();
   });
@@ -203,8 +225,10 @@ test("Read becomes Editor while reading on iPad", async ({ browser }) => {
   const { page, close } = await open(browser, screens[0]);
   await page.getByRole("button", { name: t.read, exact: true }).click();
   await expect(page.locator(".reader")).toBeVisible();
+  await expect(page.locator(".topbar-library")).toHaveCount(0);
   await page.getByRole("button", { name: t.editor, exact: true }).click();
   await expect(page.locator(".reader")).toHaveCount(0);
+  await expect(page.locator(".topbar-library")).toBeVisible();
   await expect(
     page.getByRole("button", { name: t.read, exact: true }),
   ).toBeVisible();

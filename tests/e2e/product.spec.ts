@@ -1,3 +1,4 @@
+import { renameCurrentScript } from "./helpers";
 import { prepareReader } from "./helpers";
 import { openSettings, closeSettings, managePhone } from "./helpers";
 import { chooseSelect } from "./helpers";
@@ -41,9 +42,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
       .first()
       .click();
     const body = "Привіт 🌍\n\nمرحبا\n" + "A paragraph of text. ".repeat(150);
-    await page
-      .getByRole("textbox", { name: t.title, exact: true })
-      .fill("Unicode title");
+    await renameCurrentScript(page, t, "Unicode title");
     await page.getByRole("textbox", { name: t.body, exact: true }).fill(body);
     await page.keyboard.press("Space");
     await page.screenshot({

@@ -147,6 +147,7 @@ export function RemoteController({
   language,
   onStudio,
   onQuickSend,
+  onPairCode,
   voiceOffer,
   onVoiceFrame,
 }: {
@@ -162,8 +163,12 @@ export function RemoteController({
   language: ReactNode;
   onStudio: () => void;
   onQuickSend: (message: QuickSend) => Promise<QuickSendAck>;
+  onPairCode: (code: string) => Promise<void>;
 }) {
   const [sending, setSending] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeError, setCodeError] = useState<Key | null>(null);
   const [quick, setQuick] = useState(false),
     [advanced, setAdvanced] = useState(false),
     [detail, setDetail] = useState<
@@ -513,12 +518,74 @@ export function RemoteController({
     if (gesture.current === "timeline") finishScroll();
   };
   const lost = !!status && !["connecting", "waiting"].includes(status);
+  const canEnterCode =
+    !connected &&
+    (!status || !["connecting", "waiting", "reconnecting"].includes(status));
   const text = !connected ? (
     <div className="remote-empty remote-reconnect">
       <Icon name="monitor" />
-      <h2>{t(lost ? "connectionLost" : "pairHelp")}</h2>
-      <p role="status">{status && t(status)}</p>
-      {lost && (
+      <h2>
+        {t(
+          canEnterCode
+            ? "pairCodeHeading"
+            : lost
+              ? "connectionLost"
+              : "connecting",
+        )}
+      </h2>
+      {canEnterCode && <p>{t("pairCodeInstructions")}</p>}
+      {status && <p role="status">{t(status)}</p>}
+      {(!status ||
+        !["connecting", "waiting", "reconnecting"].includes(status)) && (
+        <form
+          className="pair-code-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (codeBusy || !/^\d{4}$/.test(code)) return;
+            setCodeBusy(true);
+            setCodeError(null);
+            try {
+              await onPairCode(code);
+              setCode("");
+            } catch (error) {
+              const message = error instanceof Error ? error.message : "";
+              setCodeError(
+                message === "pairCodeInvalid" || message === "pairCodeLimited"
+                  ? message
+                  : "pairCodeFailed",
+              );
+            } finally {
+              setCodeBusy(false);
+            }
+          }}
+        >
+          <label htmlFor="remote-pair-code">{t("pairCodeEnter")}</label>
+          <input
+            id="remote-pair-code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            pattern="[0-9]{4}"
+            placeholder="0000"
+            disabled={codeBusy}
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 4));
+              setCodeError(null);
+            }}
+          />
+          <button
+            type="submit"
+            disabled={code.length !== 4 || codeBusy}
+            className="primary"
+          >
+            {t(codeBusy ? "connecting" : "pairCodeConnect")}
+          </button>
+          {codeError && <small role="alert">{t(codeError)}</small>}
+        </form>
+      )}
+      {lost && !canEnterCode && (
         <button
           type="button"
           onClick={() => {
@@ -607,7 +674,7 @@ export function RemoteController({
   }
   return (
     <main
-      className={`controller remote-v06 remote-v12${expanded ? " current-text" : ""}${filling ? " viewport-fill" : ""}`}
+      className={`controller remote-v06 remote-v12${canEnterCode ? " pairing-entry" : ""}${expanded ? " current-text" : ""}${filling ? " viewport-fill" : ""}`}
     >
       <header className="remote-header">
         <Wordmark />

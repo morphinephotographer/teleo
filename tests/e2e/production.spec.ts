@@ -1,13 +1,13 @@
+import { renameCurrentScript } from "./helpers";
 import https from "node:https";
 import dns from "node:dns";
 import type { TLSSocket } from "node:tls";
 import { test, expect } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
 import {
-  chooseSelect,
+  chooseStudioLanguage,
   prepareReader,
   readerTypography,
-  openSettings,
 } from "./helpers";
 const production = process.env.TELEO_PRODUCTION_URL;
 test.beforeEach(async ({ page }) => {
@@ -167,28 +167,14 @@ for (const locale of ["en", "uk", "ru"] as const) {
       "Your words. Your pace. A production verification paragraph.\n\n".repeat(
         80,
       );
-    await page
-      .getByRole("textbox", { name: t.title, exact: true })
-      .fill("Production QA");
+    await renameCurrentScript(page, t, "Production QA");
     await page.getByRole("textbox", { name: t.body, exact: true }).fill(text);
     await page.getByRole("textbox", { name: t.body, exact: true }).blur();
     await expect(
       page.getByRole("status").filter({ hasText: t.saved }),
     ).toBeVisible();
-    await chooseSelect(
-      (await openSettings(page, t)).getByRole("combobox", {
-        name: t.language,
-        exact: true,
-      }),
-      "en",
-    );
-    await chooseSelect(
-      (await openSettings(page, dictionaries.en)).getByRole("combobox", {
-        name: dictionaries.en.language,
-        exact: true,
-      }),
-      locale,
-    );
+    await chooseStudioLanguage(page, "en");
+    await chooseStudioLanguage(page, locale);
     await page.keyboard.press("Escape");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", locale);

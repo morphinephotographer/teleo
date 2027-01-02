@@ -1,0 +1,1612 @@
+/* Preserve the studio's existing columns, toolbar, monochrome palette and original document actions. */
+.app-shell.route-studio > header.topbar {
+  --control: 44px;
+  align-items: center;
+  box-sizing: border-box;
+}
+.app-shell.route-studio > header.topbar .brand {
+  font-size: 42px;
+  line-height: 1;
+  height: var(--control);
+  margin-block: 0;
+}
+.app-shell.route-studio
+  > header.topbar
+  :is(
+    .topbar-library,
+    .tour-remote,
+    .top-settings,
+    .top-settings > .picker-trigger,
+    .topbar-read,
+    .script-selector > .picker-trigger
+  ) {
+  height: var(--control);
+  min-height: var(--control);
+  margin-block: 0;
+  padding-block: 0;
+  box-sizing: border-box;
+  align-self: center;
+}
+.app-shell.route-studio > header.topbar .top-settings {
+  display: grid;
+  place-items: center;
+}
+.app-shell.route-studio > header.topbar .topbar-end > .topbar-read {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  line-height: 1.15;
+}
+@media (min-width: 601px) {
+  .app-shell.route-studio > header.topbar {
+    --topbar-side: 315px;
+    padding-block: 0;
+    column-gap: 12px;
+  }
+  .app-shell.route-studio
+    > header.topbar
+    :is(.topbar-start, .topbar-end, .topbar-title) {
+    height: var(--control);
+    margin: 0;
+    padding: 0;
+    align-items: center;
+    gap: 10px;
+  }
+  .app-shell.route-studio
+    > header.topbar
+    :is(
+      .topbar-library,
+      .tour-remote,
+      .top-settings,
+      .top-settings > .picker-trigger
+    ) {
+    width: var(--control);
+    padding: 0;
+  }
+  .app-shell.route-studio > header.topbar .topbar-title {
+    min-width: 0;
+  }
+}
+@media (min-width: 601px) and (max-width: 820px) {
+  .app-shell.route-studio > header.topbar {
+    --control: 38px;
+    --topbar-side: 250px;
+    column-gap: 6px;
+  }
+  .app-shell.route-studio > header.topbar .brand {
+    font-size: 34px;
+  }
+  .app-shell.route-studio > header.topbar :is(.topbar-start, .topbar-end) {
+    gap: 6px;
+  }
+  .app-shell.route-studio > header.topbar .topbar-end > .topbar-read {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 11px;
+  }
+  .app-shell.route-studio > header.topbar .script-selector > .picker-trigger {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+  .app-shell.route-studio > header.topbar .top-settings > .picker-trigger {
+    width: var(--control);
+    min-height: var(--control);
+    height: var(--control);
+  }
+  .app-shell.route-studio > header.topbar .topbar-meta {
+    font-size: 10px;
+  }
+}
+@media (min-width: 601px) and (max-width: 744px) {
+  .topbar-meta .script-length {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .app-shell.route-studio > header.topbar .brand {
+    font-size: 26px;
+  }
+}
+@media (max-width: 380px) {
+  .app-shell.route-studio > header.topbar .brand {
+    font-size: 23px;
+  }
+  .app-shell.route-studio > header.topbar .topbar-end > .topbar-read {
+    padding-inline: 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+}
+dialog.teleo-popover:not([open]) {
+  display: none !important;
+}
+dialog.teleo-popover[open] {
+  display: block;
+  box-sizing: border-box;
+}
+dialog.teleo-popover::backdrop {
+  background: transparent;
+}
+.mac .mac-approve {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.mac .mac-approve button {
+  flex: 1;
+}
+.mac .policy-link {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 12px;
+  min-height: 32px;
+}
+.reader .reader-top {
+  gap: 8px;
+  padding: 10px 16px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.reader .reader-top > .icon-button.compact-fullscreen {
+  display: none;
+}
+.reader .reader-top > .reader-exit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+  height: 36px;
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+.reader .reader-top > .reader-exit svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.reader .reader-top .reader-script-title {
+  min-width: 0;
+}
+.reader .reader-top .voice-source-picker {
+  width: auto;
+  margin-left: auto;
+  flex: none;
+  max-width: none;
+}
+.reader .reader-top .voice-source-picker > .picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.reader .reader-top .voice-source-picker > .picker-trigger svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+.reader .reader-top > .icon-button,
+.reader .reader-top .top-settings,
+.reader .reader-top .top-settings > .picker-trigger {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+}
+.speech-options {
+  display: grid;
+  gap: 12px;
+  padding: 10px;
+  text-align: left;
+  white-space: normal;
+  color: var(--ink);
+}
+.speech-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.3;
+  font-size: 12px;
+  font-weight: 500;
+}
+.speech-options small {
+  color: var(--muted);
+  line-height: 1.4;
+  font-size: 12px;
+  font-weight: 400;
+}
+.speech-field > span {
+  padding-inline: 5px;
+  color: #c3c3ca;
+}
+.app-shell .speech-field .teleo-picker {
+  width: 100%;
+  margin: 0;
+}
+.app-shell .speech-field .picker-trigger,
+.app-shell .speech-field .teleo-select-native {
+  width: 100%;
+  margin: 0;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: #363639;
+  color: var(--ink);
+  font-size: 13px;
+}
+.app-shell .speech-field .picker-trigger:hover {
+  background: #414145;
+}
+.app-shell .speech-field .teleo-popover > button {
+  width: 100%;
+  min-height: 42px;
+  margin: 0;
+  border-radius: 21px;
+  font-size: 13px;
+  padding: 10px 14px;
+}
+.speech-field .teleo-popover > button:disabled {
+  opacity: 0.45;
+}
+.speech-field .picker-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+.reader .reading-viewport article {
+  min-height: calc(100% + 12vh);
+}
+/* The four value pills and eight tools stay symmetric around the transport. */
+.reader .approved-reader-toolbar {
+  --tool: clamp(34px, 3.15vw, 40px);
+  --play: calc(var(--tool) + 10px);
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: clamp(4px, 0.6vw, 9px);
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin: 8px auto 12px;
+  padding: 7px 11px;
+  border-radius: 999px;
+}
+.reader .approved-reader-toolbar > .icon-button,
+.reader .approved-reader-toolbar > .approved-circle,
+.reader .approved-reader-toolbar .approved-circle > .picker-trigger {
+  width: var(--tool);
+  height: var(--tool);
+  min-height: var(--tool);
+  min-width: var(--tool);
+  flex: 0 0 var(--tool);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.reader .approved-reader-toolbar > .dock-play {
+  width: var(--play);
+  height: var(--play);
+  min-width: var(--play);
+  min-height: var(--play);
+  flex-basis: var(--play);
+  margin: 0 3px;
+}
+.reader .approved-reader-toolbar > .icon-button > svg,
+.reader .approved-circle > .picker-trigger > svg {
+  width: 18px;
+  height: 18px;
+}
+.reader .approved-reader-toolbar > .dock-play > svg {
+  width: 22px;
+  height: 22px;
+}
+.reader .approved-reader-toolbar > .approved-pill {
+  width: clamp(74px, 8.5vw, 102px);
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.reader .approved-reader-toolbar .approved-pill > .picker-trigger {
+  height: var(--tool);
+  min-height: var(--tool);
+  padding: 0 9px;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.reader
+  .approved-reader-toolbar
+  .approved-pill
+  > .picker-trigger
+  svg:last-child {
+  width: 12px;
+  flex-basis: 12px;
+  opacity: 0.7;
+}
+.reader:is(.is-playing, .is-listening, .quiet) .reader-controls {
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  opacity: 1;
+}
+.reader.quiet:is(.is-playing, .is-listening)
+  .approved-reader-toolbar:not(
+    :hover,
+    :has(:focus-visible, dialog[open], [aria-expanded="true"])
+  ) {
+  opacity: 0.06;
+}
+.reader .approved-reader-toolbar .toolbar-slider {
+  min-width: 0;
+  gap: 8px;
+}
+.reader .approved-reader-toolbar .toolbar-slider input {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .reader .approved-reader-toolbar {
+    --tool: 32px;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .reader .approved-reader-toolbar .approved-pill > .picker-trigger {
+    padding-inline: 5px;
+    justify-content: space-evenly;
+  }
+  .reader
+    .approved-reader-toolbar
+    .approved-pill
+    > .picker-trigger
+    svg:last-child {
+    display: none;
+  }
+  .reader .approved-reader-toolbar .approved-pill > .picker-trigger span {
+    overflow: visible;
+    font-size: 11px;
+  }
+}
+@media (max-width: 700px) {
+  .reader .approved-reader-toolbar {
+    --tool: 30px;
+    gap: 3px;
+    padding: 5px;
+  }
+  .reader .approved-reader-toolbar .approved-pill > .picker-trigger {
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  .reader .approved-reader-toolbar > .dock-play {
+    margin: 0;
+  }
+}
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) {
+  .reader:has(.mobile-reader-dock)
+    .reader-top
+    > .icon-button.compact-fullscreen {
+    display: grid;
+  }
+  .reader .reader-top {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .reader .reader-top .voice-source-picker > .picker-trigger {
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .reader .reader-top .voice-status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .reader .reader-top > .reader-exit {
+    padding: 0 6px;
+  }
+}
+@media (pointer: coarse) {
+  .reader .reader-top > .icon-button,
+  .reader .reader-top .top-settings,
+  .reader .reader-top .top-settings > .picker-trigger,
+  .reader .reader-top > .reader-exit {
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
+  .reader .reader-top .voice-source-picker > .picker-trigger {
+    min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .reader .approved-reader-toolbar {
+    --tool: 32px;
+    --play: 42px;
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    width: min(100% - 16px, 464px);
+    justify-items: center;
+    gap: 5px 0;
+    border-radius: 24px;
+    padding: 6px;
+    margin-block: 4px 6px;
+  }
+  .reader .approved-reader-toolbar > :is(.icon-button, .approved-circle) {
+    grid-row: 1;
+    grid-column: span 3;
+  }
+  .reader .approved-reader-toolbar > .approved-pill {
+    grid-row: 2;
+    grid-column: span 5;
+    width: calc(100% - 4px);
+  }
+  .reader .approved-reader-toolbar > .icon-button.dock-play {
+    grid-row: 2;
+    grid-column: span 4;
+  }
+}
+@media (pointer: coarse) {
+  .reader .reader-top > .reader-exit {
+    width: auto;
+    flex-basis: auto;
+  }
+}
+
+/* Keyboard focus stays distinct from selection. */
+.app-shell.route-studio .teleo-popover:focus,
+.app-shell.route-studio .teleo-popover :focus,
+.app-shell.route-studio .picker-trigger:focus,
+.app-shell.route-studio .document-action:focus,
+.app-shell.route-studio .language-options button:focus {
+  outline: none;
+}
+.app-shell.route-studio .picker-trigger[aria-expanded="true"] {
+  box-shadow: none;
+}
+.app-shell.route-studio .settings-language .language-control > .picker-trigger {
+  background: var(--subtle);
+  color: var(--ink);
+  border: 0;
+}
+.app-shell.route-studio
+  .settings-language
+  .language-control
+  > .picker-trigger:is(:hover, [aria-expanded="true"]) {
+  background: var(--line);
+}
+.app-shell.route-studio
+  :is(.teleo-popover, .language-options)
+  :is(button, summary, select, input):focus-visible,
+.app-shell.route-studio .picker-trigger:focus-visible,
+.app-shell.route-studio .document-action:focus-visible {
+  box-shadow: none;
+  filter: brightness(1.24);
+}
+.app-shell.route-studio .teleo-popover summary:focus-visible {
+  border-radius: 6px;
+}
+@media (forced-colors: active) {
+  .app-shell.route-studio :focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}
+
+.editor .script-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 130px;
+  gap: 10px;
+  background: #1b1b1d;
+  border-radius: 19px;
+  padding: clamp(14px, 2vw, 22px);
+  box-shadow: inset 0 2px 6px #0003;
+  transition: background-color 0.2s;
+}
+.editor .script-page:focus-within {
+  background: #1f1f21;
+}
+.editor .document-actions > .export-picker,
+.editor .editor-folder {
+  flex: none;
+}
+.editor .editor-folder > .picker-trigger {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+.editor .editor-folder > .picker-trigger:hover {
+  background: var(--line);
+}
+.editor-folder > .picker-trigger > svg {
+  width: 19px;
+  height: 19px;
+}
+.editor-folder
+  > .picker-trigger:has(
+    + .teleo-popover [aria-selected="true"]:not([data-value=""])
+  )
+  > svg {
+  fill: currentColor;
+}
+.editor .document-actions .document-action-delete {
+  margin-left: 15px;
+  position: relative;
+}
+.document-action-delete::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  height: 21px;
+  width: 1px;
+  background: #ffffff22;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .editor .editor-folder > .picker-trigger {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .editor .document-actions {
+    gap: 6px;
+  }
+  .editor .script-page {
+    padding: 12px 14px;
+  }
+}
+/* Short windows scroll the text independently of the title and close control. */
+.settings-sheet.mac-help[open] {
+  inset: var(--visual-top, 0px) 0 var(--visual-bottom, 0px);
+  margin: auto;
+  width: min(540px, 100vw - 32px);
+  height: fit-content;
+  max-height: calc(var(--visual-height, 100dvh) - 32px);
+  padding: 0;
+  overflow-wrap: anywhere;
+  animation: none;
+}
+.mac-help .sheet-heading {
+  padding: 18px 24px;
+  gap: 12px;
+}
+.mac-help .sheet-heading h2 {
+  margin: 0;
+  line-height: 1.25;
+  font-size: clamp(17px, 4vw, 20px);
+  text-wrap: balance;
+}
+.mac-help .sheet-heading .eyebrow {
+  display: none;
+}
+.mac-help .sheet-heading .icon-button {
+  flex: none;
+}
+.mac-help-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px 24px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #d9d9dd;
+}
+.mac-help-body p {
+  margin: 0;
+}
+.mac-help-body p + p {
+  margin-top: 1em;
+}
+.mac-help-body h3 {
+  color: var(--ink);
+  font-size: 15px;
+  margin: 1em 0 4px;
+}
+.mac-help-body h3:first-child {
+  margin-top: 0;
+}
+@media (max-height: 500px), (max-width: 420px) {
+  .mac-help .sheet-heading {
+    padding: 10px 16px;
+  }
+  .mac-help-body {
+    padding: 14px 16px 18px;
+    font-size: 14px;
+  }
+}
+
+/* Selection is a filled surface, separate from hover and keyboard focus. */
+.app-shell {
+  --selection: linear-gradient(165deg, #fafafc 0%, #c6c7cc 100%);
+}
+.app-shell.route-studio
+  :is(.teleo-popover, .language-options)
+  > button[aria-selected="true"],
+.app-shell.route-studio
+  button:is(
+    .icon-button,
+    .picker-trigger,
+    .tools-chip,
+    .segmented button,
+    .dock-countdown button
+  ):is(
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    .selected,
+    .dock-cycle.active
+  ),
+.app-shell.route-studio
+  .settings-language
+  .language-control
+  > .picker-trigger[aria-expanded="true"],
+.app-shell.route-studio > header.topbar .icon-button[aria-pressed="true"] {
+  background: var(--selection);
+  border-color: transparent;
+  color: #171719;
+}
+.app-shell.route-studio
+  :is(.teleo-popover, .language-options)
+  > button[aria-selected="true"] {
+  font-weight: 600;
+}
+.app-shell.route-studio
+  :is(.teleo-popover, .language-options)
+  > button[aria-selected="true"]
+  > span,
+.app-shell.route-studio
+  .picker-trigger[aria-expanded="true"]
+  > :is(span, svg, small) {
+  color: inherit;
+}
+.app-shell.route-studio .dock-cycle.active .dock-cycle-badge {
+  color: #fff;
+  background: #363639;
+}
+
+.script-selector > .picker-trigger[aria-expanded="true"] .topbar-meta {
+  color: #45454a;
+}
+.script-selector > .picker-trigger[aria-expanded="true"] .topbar-meta.error {
+  color: #851522;
+}
+
+.editor .script-page textarea {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+.app-shell.route-studio .icon-button:focus {
+  outline: none;
+  box-shadow: none;
+}
+.app-shell.route-studio .icon-button:focus-visible {
+  filter: brightness(1.24);
+}
+.reader .approved-reader-toolbar .teleo-popover {
+  white-space: normal;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 16px;
+}
+.reader .approved-reader-toolbar .check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0 0 14px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.reader .approved-reader-toolbar .check input {
+  margin: 0;
+  flex: none;
+}
+.reader .approved-reader-toolbar .check input:not(:checked) {
+  background: #55555b;
+  border-color: transparent;
+}
+.reader .approved-reader-toolbar .toolbar-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  gap: 8px 12px;
+}
+.reader .approved-reader-toolbar .teleo-popover label span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.reader .toolbar-slider output {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reader .approved-reader-toolbar .toolbar-slider input {
+  grid-column: 1/-1;
+  margin: 0;
+  height: 28px;
+}
+.reader .toolbar-speed-steps {
+  gap: 10px;
+  margin-top: 8px;
+}
+.reader .toolbar-speed-steps button {
+  flex: 1;
+  min-height: 36px;
+  font-size: 18px;
+}
+.reader .mobile-reader-slider > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Editor actions stay at the lower-right; the script body is one text field. */
+.editor .document-actions {
+  justify-content: flex-end;
+  align-self: stretch;
+}
+.editor .script-page {
+  min-width: 0;
+}
+.editor .script-page textarea {
+  overflow-y: auto;
+  box-shadow: none;
+  outline: none;
+}
+.app-shell.route-studio
+  :is(button, .picker-trigger):is(
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    [aria-selected="true"],
+    .selected,
+    .active
+  ) {
+  box-shadow: none;
+  outline: none;
+}
+.app-shell.route-studio
+  :is(button, .picker-trigger):focus-visible:not(
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    [aria-selected="true"],
+    .selected,
+    .active
+  ) {
+  filter: brightness(1.24);
+}
+@media (forced-colors: active) {
+  .app-shell.route-studio :focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}
+.reader .approved-reader-toolbar .check {
+  flex-direction: row;
+}
+.reader .approved-reader-toolbar .check input {
+  order: 1;
+}
+.reader .approved-reader-toolbar .check span {
+  min-width: 0;
+  flex: 1;
+}
+.reader .approved-reader-toolbar .toolbar-slider span,
+.reader .approved-reader-toolbar .toolbar-slider output {
+  min-width: 0;
+}
+@media (max-width: 380px) {
+  .editor .document-actions {
+    gap: 5px;
+  }
+  .editor .document-actions .document-action-delete {
+    margin-left: 8px;
+  }
+  .editor .document-actions .document-action-delete::before {
+    left: -7px;
+  }
+}
+
+/* Match compact action order without clipping the reading control on small screens. */
+@media (max-width: 340px) {
+  .app-shell.route-studio > header.topbar .topbar-read > span {
+    display: none;
+  }
+  .app-shell.route-studio > header.topbar .topbar-read {
+    width: 44px;
+    padding-inline: 0;
+  }
+}
+
+/* Align the library edges with the first and last topbar actions. */
+.app-shell.route-studio .library {
+  min-width: 0;
+  container-type: inline-size;
+  animation: none;
+}
+.app-shell.route-studio .library .library-heading {
+  min-height: 36px;
+}
+@media (min-width: 901px) {
+  .app-shell.route-studio.library-open
+    .workspace:not(:has(.integrated-settings)) {
+    grid-template-columns: minmax(0, 1fr) var(--library-control-width, 270px);
+    padding-inline-end: var(--library-right-inset, 0px);
+  }
+}
+@media (max-width: 900px) {
+  .app-shell.route-studio.library-open .workspace > .library {
+    position: absolute;
+    right: var(--library-right-inset, 0px);
+    width: min(var(--library-control-width, 270px), 100%);
+    flex: none;
+  }
+  .app-shell.route-studio.library-open .workspace.no-script > .empty {
+    display: flex;
+  }
+}
+@container (max-width: 205px) {
+  .library-create {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .library-create button {
+    white-space: normal;
+  }
+  .library-document > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Settings replace the library content instead of opening another surface. */
+.app-shell.route-studio .library {
+  --library-heading-control: 36px;
+  --library-action-inset: 18px;
+}
+.library .library-heading h2 {
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.library .library-heading .library-heading-control {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--library-heading-control);
+  width: var(--library-heading-control);
+  height: var(--library-heading-control);
+  min-height: var(--library-heading-control);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--subtle);
+  color: var(--ink);
+}
+.library .library-heading .library-heading-control:hover {
+  background: var(--line);
+}
+.library .library-heading .library-heading-control > svg {
+  width: 19px;
+  height: 19px;
+}
+.library .library-heading-search {
+  inset-inline-end: 0;
+}
+.library .library-settings-heading {
+  justify-content: space-between;
+}
+.library .library-settings-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 2px 4px 0;
+  gap: 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+  overflow-wrap: anywhere;
+}
+.library-settings-content details {
+  padding: 8px 10px;
+}
+.library-settings-content .welcome-preference {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.library-settings-content .welcome-preference p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.library-settings-content button,
+.library-settings-content input,
+.library-settings-content .teleo-picker {
+  max-width: 100%;
+  min-width: 0;
+}
+.library-settings-content button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.library .script-row.current-script {
+  background: #ffffff12;
+  border-radius: 10px;
+  border-bottom-color: transparent;
+}
+.library .script-row.current-script .library-document.selected {
+  background: transparent;
+}
+.library .script-row.current-script .library-document strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.library
+  .library-row-actions
+  .destructive-icon:is(:hover, :focus-visible)
+  > svg,
+.editor .document-actions .destructive-icon:is(:hover, :focus-visible) > svg,
+.editor-tools
+  .tools-document
+  > .tools-item.danger:is(:hover, :focus-visible)
+  > svg,
+.library .library-trash-row:is(:hover, :focus-visible) > svg:first-child {
+  color: #ff6568;
+}
+.editor .document-actions .document-action-delete:hover {
+  background: var(--line);
+}
+.editor-tools .tools-document > .tools-item.danger {
+  color: inherit;
+}
+/* Preserve a usable panel width and the desktop alignment with the header. */
+@media (min-width: 821px) {
+  .app-shell.route-studio:not(.prompting)
+    > header.topbar
+    .topbar-end
+    > .topbar-read {
+    min-width: 132px;
+  }
+}
+@media (min-width: 901px) {
+  .app-shell.route-studio.library-open
+    .workspace:not(:has(.integrated-settings)) {
+    grid-template-columns: minmax(0, 1fr) max(
+        240px,
+        var(--library-control-width, 270px)
+      );
+  }
+}
+@media (max-width: 900px) {
+  .app-shell.route-studio.library-open .workspace > .library {
+    width: min(max(240px, var(--library-control-width, 270px)), 100%);
+  }
+}
+
+.library-settings-content .welcome-preference {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.library-settings-content .welcome-preference > button,
+.library-settings-content .policy-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  text-align: start;
+  font-size: 12px;
+  line-height: 1.35;
+  background: var(--subtle);
+  border: 0;
+  border-radius: 13px;
+}
+.library-settings-content .welcome-preference > button:hover,
+.library-settings-content .policy-link:hover {
+  background: var(--line);
+}
+.library-settings-content .welcome-preference > button svg {
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+}
+.library-settings-content .welcome-preference > .check {
+  order: -2;
+  flex-wrap: nowrap;
+  line-height: 1.4;
+}
+.library-settings-content .welcome-preference > .check input {
+  flex-shrink: 0;
+}
+.library-settings-content .welcome-preference > p {
+  order: -1;
+  margin: 0 0 4px;
+}
+
+.library-settings-content .picker-trigger {
+  height: auto;
+  min-height: 40px;
+  gap: 6px;
+  padding: 9px 10px;
+}
+.library-settings-content .picker-trigger > span:first-child {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.library-settings-content .language-control > .picker-trigger {
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+/* A single icon column and text column on every library width. */
+.library .library-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+.library .library-footer > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  column-gap: 12px;
+  min-width: 0;
+  min-height: 46px;
+  height: auto;
+  padding: 8px 11px 8px calc(var(--library-action-inset) - 1px);
+  white-space: normal;
+  text-align: start;
+  line-height: 1.3;
+}
+.library .library-footer > button > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.library .library-footer > button > svg,
+.library .library-trash-row > svg:first-child {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+.library .library-trash-row {
+  padding-inline-start: var(--library-action-inset);
+  padding-inline-end: 12px;
+  gap: 12px;
+}
+.library .library-document {
+  padding-inline-start: 12px;
+}
+.library .library-document > svg {
+  flex: 0 0 22px;
+}
+.library .library-document > span {
+  min-width: 0;
+}
+.library .library-document:focus-visible {
+  outline-offset: -3px;
+}
+.library .script-row.current-script {
+  background: #ffffff14;
+  border-radius: 15px;
+}
+.library-settings {
+  overflow: hidden;
+}
+@container (max-width: 205px) {
+  .library .library-footer > button {
+    padding-inline-start: 11px;
+    padding-inline-end: 9px;
+    column-gap: 9px;
+    font-size: 13px;
+  }
+  .library .library-trash-row {
+    padding-inline-start: 12px;
+    padding-inline-end: 9px;
+    gap: 9px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 520px) {
+  .library.library-settings {
+    overflow: hidden;
+  }
+}
+
+/* Both heading actions use the same 44px touch target, so Back never jumps. */
+@media (pointer: coarse) {
+  .app-shell.route-studio .library {
+    --library-heading-control: 44px;
+  }
+  .app-shell.route-studio .library .library-heading {
+    min-height: var(--library-heading-control);
+  }
+}
+@container (max-width: 205px) {
+  .library .library-heading h2 {
+    font-size: 16px;
+  }
+}
+
+/* Naming dialogs share the small, centered confirmation shell. */
+.action-dialog.action-dialog-name form {
+  gap: 10px;
+}
+.action-dialog.action-dialog-name form > label {
+  gap: 0;
+}
+.action-dialog.action-dialog-name input {
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: #1b1b1d;
+}
+.action-dialog.action-dialog-name input:focus {
+  background: #202022;
+}
+.action-dialog.action-dialog-name input[aria-invalid="true"] {
+  border-color: #a94b4e;
+}
+.action-dialog.action-dialog-name [role="alert"] {
+  color: #ff8b85;
+  font-size: 12px;
+  margin: 0;
+}
+@media (pointer: coarse) {
+  .action-dialog.action-dialog-name input {
+    font-size: 16px;
+  }
+}
+
+/* The search pill takes the entire heading; settings are absent while typing. */
+.library .library-heading-search {
+  inset: 0;
+  gap: 0;
+  background: #1b1b1d;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.library .library-heading-search:focus-within {
+  background: #202022;
+  border-color: #545459;
+}
+.library .library-heading-search .library-search-toggle,
+.library .library-heading-search .library-search-toggle:hover {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  width: var(--library-heading-control);
+  height: var(--library-heading-control);
+  min-height: var(--library-heading-control);
+  flex-basis: var(--library-heading-control);
+}
+.library .library-heading-search .library-search-toggle:focus-visible {
+  color: var(--ink);
+  outline: 0;
+  background: #303033;
+}
+.library .library-heading-search input,
+.library .library-heading-search input:focus {
+  border: 0;
+  background: transparent;
+  padding-inline: 0 12px;
+  min-width: 0;
+  height: 100%;
+}
+.library .library-document {
+  border-radius: 15px;
+}
+
+/* Text entry fields always use a muted focus state, never a bright white ring.
+   Preserve keyboard focus for non-text controls and OS high-contrast mode. */
+:root
+  body
+  :is(
+    textarea,
+    input:not([type]),
+    input:is(
+      [type="text"],
+      [type="search"],
+      [type="url"],
+      [type="email"],
+      [type="password"],
+      [type="tel"],
+      [type="number"]
+    ),
+    [contenteditable="true"]
+  ):is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: #545459;
+  caret-color: var(--ink);
+}
+:root body :is(input, textarea)[aria-invalid="true"]:focus {
+  border-color: #a94b4e;
+}
+.editor .find-field:focus-within,
+.quick-send-editor:focus-within:not(:has([aria-invalid="true"])) {
+  border-color: #545459;
+}
+@media (forced-colors: active) {
+  :root
+    body
+    :is(
+      textarea,
+      input:not([type]),
+      input:is(
+        [type="text"],
+        [type="search"],
+        [type="url"],
+        [type="email"],
+        [type="password"],
+        [type="tel"],
+        [type="number"]
+      ),
+      [contenteditable="true"]
+    ):focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}
+
+/* Slightly denser script editing; the reader's independent spacing is unchanged. */
+.editor .script-page textarea {
+  line-height: 1.55;
+}
+
+/* Keep interface languages directly visible at the top of Studio settings. */
+.library-settings-content .settings-language-list {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-language-list legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--ink);
+}
+.settings-language-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.library-settings-content .settings-language-option {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 11px;
+  background: transparent;
+  border-radius: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.settings-language-option > span:first-of-type {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.library-settings-content .settings-language-option:hover,
+.library-settings-content .settings-language-option:has(input:focus-visible) {
+  background: var(--subtle);
+  color: var(--ink);
+}
+.library-settings-content .settings-language-option:has(input:checked) {
+  background: #ffffff14;
+  color: var(--ink);
+  font-weight: 550;
+}
+.settings-language-option .language-check {
+  visibility: hidden;
+  flex: 0 0 16px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+.settings-language-option:has(input:checked) .language-check {
+  visibility: visible;
+}
+@media (pointer: coarse) {
+  .library-settings-content .settings-language-option {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .settings-language-option:has(input:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Search can always be dismissed, even with an empty field. */
+.library .library-heading-search .library-search-close {
+  display: grid;
+  place-items: center;
+  width: var(--library-heading-control);
+  height: var(--library-heading-control);
+  min-height: var(--library-heading-control);
+  flex: 0 0 var(--library-heading-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.library
+  .library-heading-search
+  .library-search-close:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--subtle);
+}
+.library .library-heading-search .library-search-close > svg {
+  width: 17px;
+  height: 17px;
+}
+.library .library-heading-search input,
+.library .library-heading-search input:focus {
+  padding-inline: 0 2px;
+}
+.library .library-heading-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Short panels scroll, but the search/settings heading remains at the same
+   position as the settings Back control, even after scrolling to the footer. */
+@media (max-height: 520px) {
+  .app-shell.route-studio .library:not(.library-settings) .library-heading {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface);
+  }
+}
+
+/* Keep the invitation QR and its actions visible together on short landscape
+   screens instead of forcing a tall, narrow sheet to scroll. */
+@media (min-width: 520px) and (max-height: 520px) {
+  .pairing-sheet:has(.qr-surface) {
+    width: min(650px, calc(100vw - 32px));
+  }
+  .pairing-sheet:has(.qr-surface) .pairing-composition {
+    padding: 16px;
+  }
+  .pairing-sheet:has(.qr-surface) .pair-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    gap: 6px 16px;
+    align-items: center;
+  }
+  .pairing-sheet .pair-panel:has(.qr-surface) .pair-visual {
+    grid-column: 1;
+    grid-row: 1 / 6;
+    justify-self: center;
+    align-self: center;
+    min-width: 0;
+  }
+  .pairing-sheet .pair-panel:has(.qr-surface) > h3 {
+    grid-column: 2;
+    grid-row: 1;
+    padding-inline-end: 36px;
+    font-size: 17px;
+  }
+  .pairing-sheet .pair-panel:has(.qr-surface) .pair-helper {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 12px;
+  }
+  .pairing-sheet .pair-panel:has(.qr-surface) .pair-status {
+    grid-column: 2;
+    grid-row: 3;
+    justify-content: flex-start;
+    text-align: start;
+    margin: 0;
+  }
+  .pairing-sheet .pair-panel:has(.qr-surface) .preview-consent {
+    grid-column: 2;
+    grid-row: 4;
+    margin: 0;
+    padding: 9px 10px;
+    min-height: 48px;
+    gap: 9px;
+  }
+  .pairing-sheet .pair-panel:has(.qr-surface) .pair-actions {
+    grid-column: 2;
+    grid-row: 5;
+  }
+}
+
+@media (min-width: 520px) and (max-width: 650px) and (max-height: 520px) {
+  .pairing-sheet .pair-panel:has(.qr-surface) .pair-actions:has(.pair-cancel) {
+    grid-template-columns: 44px 44px minmax(0, 1fr);
+  }
+  .pairing-sheet
+    .pair-panel:has(.qr-surface)
+    .pair-actions:has(.pair-cancel)
+    .pair-copy
+    > span {
+    display: none;
+  }
+}
+
+/* Invitation methods share the same visual column and spacing. */
+.pair-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.pair-manual {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pair-digits {
+  display: flex;
+  gap: 6px;
+  font-size: 24px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.pair-digits > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 43px;
+  border-radius: 11px;
+  background: var(--subtle);
+}
+.pair-manual small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.pair-manual b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.remote-v12 .pair-code-form {
+  width: min(260px, 100%);
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.pair-code-form label,
+.pair-code-form small {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.pair-code-form input {
+  text-align: center;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.28em;
+  font-size: 25px;
+  padding: 10px;
+  border: 0;
+  background: var(--subtle);
+  color: var(--ink);
+  border-radius: 14px;
+}
+.pair-code-form button {
+  min-height: 44px;
+  margin: 0;
+}
+@media (min-width: 520px) and (max-height: 520px) {
+  .pairing-sheet .pair-visual .qr-surface img {
+    width: min(188px, 42dvh);
+  }
+  .pairing-sheet .pair-visual {
+    gap: 6px;
+  }
+  .pair-digits > span {
+    width: 32px;
+    height: 34px;
+    font-size: 20px;
+  }
+}
+
+.pairing-sheet:has(.pair-manual) .pairing-composition {
+  padding-block: 20px;
+}
+.pairing-sheet:has(.pair-manual) .pair-visual .qr-surface img {
+  width: 236px;
+}
+.pairing-sheet:has(.pair-manual) .pair-visual {
+  gap: 8px;
+}
+.remote-v12.controller.pairing-entry {
+  display: flex;
+  flex-direction: column;
+}
+.remote-v12.pairing-entry .remote-text-frame {
+  flex: 1;
+  min-height: 0;
+}
+.remote-v12.pairing-entry .remote-text {
+  mask-image: none;
+  -webkit-mask-image: none;
+  padding: 16px 12px !important;
+}
+.remote-v12.pairing-entry .remote-reconnect {
+  min-height: 100%;
+  gap: 14px;
+}
+.remote-v12.pairing-entry .remote-reconnect > svg {
+  width: 58px;
+  height: 58px;
+  margin: 0;
+}
+.remote-v12.pairing-entry .remote-reconnect > p {
+  max-width: 280px;
+  margin: 0;
+}
+.remote-v12.pairing-entry
+  > :is(
+    .remote-timeline,
+    .remote-playback,
+    .remote-speed,
+    .remote-paragraphs,
+    .remote-bottom-actions
+  ) {
+  display: none;
+}
+@media (min-width: 520px) and (max-height: 520px) {
+  .pairing-sheet:has(.pair-manual) .pairing-composition {
+    padding-block: 12px;
+  }
+  .pairing-sheet:has(.pair-manual) .pair-visual .qr-surface img {
+    width: min(188px, 42dvh);
+  }
+}
+
+.pair-code-switch { border:0; border-radius:999px; padding:5px 12px; font-size:12px; color:var(--muted, #b5b5b5); background:rgba(128,128,128,.12); cursor:pointer; }
+.pair-code-switch:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.radial-hint { display:block; margin-top:4px; font-size:12px; }
+@media (max-height: 750px) { .pairing-sheet:has(.pair-manual) .pair-visual .qr-surface img { width:min(208px, 36dvh); } }

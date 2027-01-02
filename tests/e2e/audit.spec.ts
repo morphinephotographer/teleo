@@ -1,3 +1,4 @@
+import { renameCurrentScript } from "./helpers";
 import { prepareReader } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { remoteValue, chooseSelect } from "./helpers";
@@ -17,7 +18,7 @@ async function create(
     .getByRole("button", { name: t.newScript, exact: true })
     .first()
     .click();
-  await page.getByRole("textbox", { name: t.title, exact: true }).fill(title);
+  await renameCurrentScript(page, t, title);
   await page.getByRole("textbox", { name: t.body, exact: true }).fill(body);
   await page.getByRole("textbox", { name: t.body, exact: true }).blur();
   await expect(
@@ -76,10 +77,7 @@ test("failed save blocks folder deletion and preserves the latest draft", async 
     .getByRole("option", { name: "Protected", exact: true })
     .getAttribute("data-value"))!;
   await page.keyboard.press("Escape");
-  await page
-    .locator(".library")
-    .getByRole("button", { name: t.closeLibrary, exact: true })
-    .click();
+  await page.locator("header .topbar-library").click();
   await chooseSelect(
     page.getByRole("combobox", { name: t.scriptFolder, exact: true }),
     folder,
@@ -90,10 +88,7 @@ test("failed save blocks folder deletion and preserves the latest draft", async 
   await showLibrary(page);
   await chooseSelect(filter, folder);
   await failScriptWrites(page);
-  await page
-    .locator(".library")
-    .getByRole("button", { name: t.closeLibrary, exact: true })
-    .click();
+  await page.locator("header .topbar-library").click();
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Latest draft must survive.");
@@ -158,9 +153,7 @@ test("a queued typography frame cannot change a newly selected script playhead",
     .getByRole("button", { name: t.newScript, exact: true })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("Script B");
+  await renameCurrentScript(page, t, "Script B");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Paragraph B.\n\n".repeat(120));

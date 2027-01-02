@@ -20,6 +20,7 @@ type Role = "host" | "controller";
 type RoomData = {
   hostHash: string;
   inviteHash: string;
+  manualHash?: string;
   inviteExpires: number;
   expires: number;
   used: boolean;
@@ -45,6 +46,36 @@ type Attachment = {
   count: number;
 };
 const RECONNECT_GRACE = 30_000;
+const CODE_LIFETIME = 120_000;
+type CodeEntry = { id: string; invite: string; expires: number };
+// Match the public IPv4 address, or IPv6 /64 prefix for devices on the same Wi-Fi.
+// Cloudflare supplies this header; "local" is used only by the development runtime.
+function networkScope(ip: string) {
+  if (!ip.includes(":")) return ip;
+  const halves = ip.toLowerCase().split("::");
+  const left = halves[0].split(":").filter(Boolean);
+  const right = (halves[1] || "").split(":").filter(Boolean);
+  const parts =
+    halves.length === 2
+      ? [
+          ...left,
+          ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"),
+          ...right,
+        ]
+      : left;
+  return (
+    parts
+      .slice(0, 4)
+      .map((p) => p.padStart(4, "0"))
+      .join(":") + "::/64"
+  );
+}
+function codeResponse(body: unknown, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
 const token = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -71,8 +102,60 @@ export default {
           Vary: "Origin",
         },
       });
+    const ip = req.headers.get("CF-Connecting-IP") || "local";
+    const withOrigin = (response: Response) => {
+      const headers = new Headers(response.headers);
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Vary", "Origin");
+      return new Response(response.body, { status: response.status, headers });
+    };
+    const directory = async () =>
+      env.ROOMS.get(
+        env.ROOMS.idFromName("manual:" + (await hash(networkScope(ip)))),
+      );
+    if (req.method === "POST" && url.pathname === "/api/pair-code") {
+      // A body, not a URL, keeps the short code out of browser history and access logs.
+      const reader = req.body?.getReader();
+      if (!reader) return withOrigin(codeResponse({}, 400));
+      const first = await reader.read();
+      if (
+        first.done ||
+        first.value.length !== 4 ||
+        !(await reader.read()).done
+      ) {
+        await reader.cancel().catch(() => {});
+        return withOrigin(codeResponse({}, 400));
+      }
+      const code = new TextDecoder().decode(first.value);
+      if (!/^\d{4}$/.test(code)) return withOrigin(codeResponse({}, 400));
+      const result = await (
+        await directory()
+      ).fetch(
+        new Request("https://room/code-claim", {
+          method: "POST",
+          body: code,
+        }),
+      );
+      if (!result.ok) return withOrigin(result);
+      const entry = await result.json<CodeEntry>();
+      const check = await env.ROOMS.get(env.ROOMS.idFromString(entry.id)).fetch(
+        new Request("https://room/code-check", {
+          method: "POST",
+          body: entry.invite,
+        }),
+      );
+      return withOrigin(
+        check.ok
+          ? codeResponse({
+              pair:
+                entry.id +
+                "." +
+                (await check.json<{ manual: string }>()).manual,
+            })
+          : codeResponse({}, 410),
+      );
+    }
     if (req.method === "POST" && url.pathname === "/api/rooms") {
-      const ip = req.headers.get("CF-Connecting-IP") || "local";
       const rate = await env.ROOMS.get(
         env.ROOMS.idFromName("rate:" + (await hash(ip))),
       ).fetch(new Request("https://room/rate"));
@@ -81,10 +164,34 @@ export default {
       const response = await env.ROOMS.get(env.ROOMS.idFromName(id)).fetch(
         new Request("https://room/create", { method: "POST" }),
       );
-      const headers = new Headers(response.headers);
-      headers.set("Access-Control-Allow-Origin", origin);
-      headers.set("Vary", "Origin");
-      return new Response(response.body, { status: response.status, headers });
+      if (response.ok && url.searchParams.get("manual") === "1") {
+        const room = await response.json<{
+          id: string;
+          host: string;
+          invite: string;
+        }>();
+        try {
+          const registered = await (
+            await directory()
+          ).fetch(
+            new Request("https://room/code-register", {
+              method: "POST",
+              body: JSON.stringify({
+                id: room.id,
+                invite: room.invite,
+                expires: Date.now() + CODE_LIFETIME,
+              }),
+            }),
+          );
+          const { code } = registered.ok
+            ? await registered.json<{ code: string }>()
+            : { code: undefined };
+          return withOrigin(codeResponse({ ...room, code }));
+        } catch {
+          return withOrigin(codeResponse(room));
+        } // QR remains usable.
+      }
+      return withOrigin(response);
     }
     const match = url.pathname.match(/^\/api\/rooms\/([a-f0-9]{64})$/);
     if (!match || req.headers.get("Upgrade") !== "websocket")
@@ -98,7 +205,71 @@ export default {
 } satisfies ExportedHandler<Env>;
 export class Room extends DurableObject<Env> {
   async fetch(req: Request) {
-    if (new URL(req.url).pathname === "/rate") {
+    const path = new URL(req.url).pathname;
+    if (path === "/code-register" || path === "/code-claim") {
+      return this.ctx.blockConcurrencyWhile(async () => {
+        const now = Date.now();
+        const entries =
+          (await this.ctx.storage.get<Record<string, CodeEntry>>("codes")) ||
+          {};
+        for (const [key, value] of Object.entries(entries))
+          if (now >= value.expires) delete entries[key];
+        if (path === "/code-register") {
+          const entry = await req.json<CodeEntry>();
+          // Unbiased secure selection within the 10,000-code space.
+          const free = Array.from({ length: 10000 }, (_, i) =>
+            String(i).padStart(4, "0"),
+          ).filter((code) => !entries[code]);
+          if (!free.length) return codeResponse({}, 503);
+          const random = new Uint32Array(1);
+          const ceiling = 2 ** 32 - (2 ** 32 % free.length);
+          do {
+            crypto.getRandomValues(random);
+          } while (random[0] >= ceiling);
+          const code = free[random[0] % free.length];
+          entries[code] = entry;
+          await this.ctx.storage.put("codes", entries);
+          await this.ctx.storage.setAlarm(now + CODE_LIFETIME);
+          return codeResponse({ code });
+        }
+        const limit = (await this.ctx.storage.get<{
+          count: number;
+          expires: number;
+        }>("code-rate")) || { count: 0, expires: now + CODE_LIFETIME };
+        if (now >= limit.expires) {
+          limit.count = 0;
+          limit.expires = now + CODE_LIFETIME;
+        }
+        if (limit.count >= 5) return codeResponse({}, 429);
+        limit.count++;
+        await this.ctx.storage.put("code-rate", limit);
+        const code = await req.text();
+        const entry = entries[code];
+        if (entry) delete entries[code]; // Single redemption. QR still works until room auth.
+        await this.ctx.storage.put("codes", entries);
+        await this.ctx.storage.setAlarm(now + CODE_LIFETIME);
+        return entry ? codeResponse(entry) : codeResponse({}, 410);
+      });
+    }
+    if (path === "/code-check") {
+      const proof = await req.text();
+      return this.ctx.blockConcurrencyWhile(async () => {
+        const d = await this.ctx.storage.get<RoomData>("room");
+        const valid =
+          d &&
+          !d.used &&
+          !d.manualHash &&
+          !this.expired(d, Date.now()) &&
+          this.peers(d, "host").length &&
+          d.inviteHash === (await hash(proof));
+        if (!valid) return codeResponse({}, 410);
+        const manual = token();
+        d.manualHash = await hash(manual);
+        await this.ctx.storage.put("room", d);
+        return codeResponse({ manual });
+      });
+    }
+    if (path === "/rate") {
       const now = Date.now();
       const r = (await this.ctx.storage.get<{ window: number; count: number }>(
         "rate",
@@ -261,6 +432,7 @@ export class Room extends DurableObject<Env> {
             throw Error();
           const h = await hash(m.token);
           let role: Role;
+          let manual = false;
           if (m.type === "resume" && d.approved) {
             const matched = (["host", "controller"] as const).find(
               (r) => d.resume[r] === h,
@@ -275,12 +447,14 @@ export class Room extends DurableObject<Env> {
           ) {
             if (h === d.hostHash && !d.resume.host) role = "host";
             else if (
-              h === d.inviteHash &&
+              (h === d.inviteHash || h === d.manualHash) &&
               !d.used &&
               now < d.inviteExpires &&
               this.peers(d, "host").length
             ) {
               role = "controller";
+              manual = h === d.manualHash;
+              delete d.manualHash;
               d.used = true;
             } else throw Error();
             d.resume[role] = await hash(m.resume);
@@ -300,7 +474,13 @@ export class Room extends DurableObject<Env> {
           if (m.type === "auth") {
             ws.send(JSON.stringify({ type: "waiting" }));
             if (role === "controller")
-              this.send(d, "host", { type: "approval" });
+              this.send(
+                d,
+                "host",
+                manual
+                  ? { type: "approval", manual: true }
+                  : { type: "approval" },
+              );
           } else {
             ws.send(JSON.stringify({ type: "reconnecting" }));
             this.connected(d);

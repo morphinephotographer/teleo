@@ -166,10 +166,7 @@ test("settings sheet traps focus, persists preferences and Escape preserves read
   await sheet
     .getByRole("checkbox", { name: en.focusDimming, exact: true })
     .check();
-  await sheet
-    .getByRole("group", { name: en.interfaceTheme, exact: true })
-    .getByRole("button", { name: en.dark, exact: true })
-    .click();
+  await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
   await sheet.locator(".settings").evaluate((el) => {
     el.scrollTop = 0;
   });
@@ -228,9 +225,7 @@ test("viewport fullscreen fallback, collapsible library and simulated keyboard r
     .getByRole("button", { name: en.library, exact: true })
     .click();
   await expect(page.locator(".library")).toBeVisible();
-  await page
-    .getByRole("button", { name: en.closeLibrary, exact: true })
-    .click();
+  await page.locator("header .topbar-library").click();
   await expect(page.locator(".library")).not.toBeVisible();
   await page.getByRole("button", { name: en.read, exact: true }).click();
   await prepareReader(page, en);

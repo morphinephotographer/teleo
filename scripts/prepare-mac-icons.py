@@ -38,7 +38,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
         manifest = {
             "id": "/studio", "name": "teleo.", "short_name": "teleo.",
             "start_url": "/studio", "scope": "/", "display": "standalone",
-            "background_color": "#f5f5f7", "theme_color": "#09090B",
+            "background_color": "#171719", "theme_color": "#171719",
             "icons": [{"src": f"/mac-icons/{name}-{size}.png",
                        "sizes": f"{size}x{size}", "type": "image/png", "purpose": "any"}
                       for size in (256, 512, 1024)],

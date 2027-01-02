@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openSettings } from "./helpers";
 import { dictionaries } from "../../apps/web/src/i18n";
 
 for (const locale of ["en", "ru", "uk"] as const) {
@@ -44,6 +45,8 @@ for (const locale of ["en", "ru", "uk"] as const) {
       start_url: "/studio",
       scope: "/",
       display: "standalone",
+      background_color: "#171719",
+      theme_color: "#171719",
     });
     for (const icon of metadata.manifest.icons) {
       expect(icon.src).toMatch(
@@ -64,27 +67,20 @@ for (const locale of ["en", "ru", "uk"] as const) {
       [844, 390],
     ]) {
       await page.setViewportSize({ width, height });
-      const trigger = page.locator(
-        ".app-shell > header .top-settings > button",
-      );
-      await trigger.click();
-      const settings = page.locator(".top-settings > [popover]:popover-open");
-      for (const surface of [settings, settings.locator(".settings")])
-        expect(
-          await surface.evaluate(
-            (el) => el.scrollHeight <= el.clientHeight + 1,
-          ),
-        ).toBe(true);
+      const settings = await openSettings(page, dictionaries[locale]);
+      expect(
+        await settings.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
       await expect(
         settings.getByRole("button", { name: /Install|Установить|Встановити/ }),
       ).toHaveCount(0);
       await expect(settings.locator(".mac-install-entry")).toHaveCount(0);
-      await settings
-        .getByRole("button", {
+      await expect(
+        settings.getByRole("button", {
           name: dictionaries[locale].interfaceTheme,
           exact: true,
-        })
-        .click();
+        }),
+      ).toHaveCount(0);
       await expect(manifestLink).toHaveAttribute(
         "href",
         "/manifest.webmanifest",

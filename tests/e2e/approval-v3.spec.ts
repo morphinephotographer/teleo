@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { chooseSelect } from "./helpers";
+import { chooseSelect, openSettings } from "./helpers";
 import { dictionaries } from "../../apps/web/src/i18n";
 const t = dictionaries.en;
 const baseline = process.env.TELEO_APPROVAL_BASELINE === "1";
@@ -58,10 +58,7 @@ async function coordinate(page: Page, selector: string, focus?: number) {
 async function create(page: Page) {
   await page.goto("/studio");
   // Wait for the existing library initialization before simulating user edits.
-  await page
-    .locator("header")
-    .getByRole("button", { name: t.settings, exact: true })
-    .click();
+  await openSettings(page, t);
   await expect(
     page.getByRole("checkbox", { name: t.autoDemo, exact: true }),
   ).toBeEnabled();
@@ -186,19 +183,13 @@ if (!baseline) {
       ).toHaveCount(0);
     }
   });
-  test("settings/appearance retain state; only folders gain focus/hover trash", async ({
+  test("settings retain state and reader stays dark; only folders gain focus/hover trash", async ({
     page,
   }, info) => {
     await create(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page
-      .locator("header")
-      .getByRole("button", { name: t.settings, exact: true })
-      .click();
-    const settings = page.getByRole("dialog", {
-      name: t.settings,
-      exact: true,
-    });
+    await openSettings(page, t);
+    const settings = page.locator(".library-settings-content");
     await expect(settings.locator('input[type="range"]')).toHaveCount(0);
     await expect(
       settings.getByRole("checkbox", { name: t.autoDemo, exact: true }),
@@ -220,34 +211,8 @@ if (!baseline) {
     await expect(settings.locator("output")).toContainText("KeyQ");
 
     await page.keyboard.press("Escape");
-    await page
-      .locator("header")
-      .getByRole("button", { name: t.settings, exact: true })
-      .click();
-    const appearance = page.getByRole("dialog", {
-      name: t.settings,
-      exact: true,
-    });
-    await appearance
-      .getByRole("button", { name: t.readingAppearance, exact: true })
-      .click();
-    await page
-      .getByRole("dialog", { name: t.readingAppearance, exact: true })
-      .getByRole("group", { name: t.readingAppearance, exact: true })
-      .getByRole("button", { name: t.light, exact: true })
-      .click();
-    await expect(page.locator(".app-shell")).toHaveClass(/theme-system/);
-    await page.keyboard.press("Escape");
-    await appearance
-      .getByRole("button", { name: t.interfaceTheme, exact: true })
-      .click();
-    await page
-      .getByRole("dialog", { name: t.interfaceTheme, exact: true })
-      .getByRole("group", { name: t.interfaceTheme, exact: true })
-      .getByRole("button", { name: t.dark, exact: true })
-      .click();
+    await openSettings(page, t);
     await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
-    await page.keyboard.press("Escape");
     await page.screenshot({
       path: `test-results/reading-polish-regression/${info.project.name}-appearance.png`,
     });
@@ -260,7 +225,7 @@ if (!baseline) {
     await expect(page.locator(".script-row")).toHaveCount(1);
     await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
     await page.getByRole("button", { name: t.read, exact: true }).click();
-    await expect(page.locator(".reader")).toHaveClass(/light/);
+    await expect(page.locator(".reader")).toHaveClass(/dark/);
     await page.getByRole("button", { name: t.editor, exact: true }).click();
     await page.getByRole("button", { name: t.newFolder, exact: true }).click();
     const dialog = page.getByRole("dialog");

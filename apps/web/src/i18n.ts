@@ -1,5 +1,33 @@
 export const en = {
-  voiceSource: "Microphone source",
+  cameraOpen: "Camera",
+  cameraClose: "Close camera",
+  cameraRecord: "Start recording",
+  cameraStop: "Stop recording",
+  cameraFront: "Front camera",
+  cameraREC: "REC",
+  cameraSaving: "Saving…",
+  cameraSaved: "Take ready",
+  cameraSave: "Save video",
+  cameraNew: "New take",
+  cameraNearLens: "Text near lens",
+  cameraOpening: "Opening camera…",
+  cameraPermission: "Allow camera and microphone in your browser settings.",
+  cameraUnavailable:
+    "Camera access or recording is unavailable. Use a secure HTTPS page and a supported browser.",
+  cameraInterrupted:
+    "Camera or microphone interrupted. Check access and try again.",
+  cameraRecordError: "The video could not be recorded.",
+  cameraDiscard: "Discard the unsaved video?",
+  dictation: "Voice input",
+  dictationHint: "Dictate to add text to your script.",
+  dictationStop: "Stop dictation",
+  dictationInsert: "Insert text",
+  dictationFallback:
+    "Use the microphone on your keyboard if browser dictation is unavailable.",
+  dictationError:
+    "Dictation was interrupted. Try again or use the keyboard microphone.",
+
+  voiceSource: "Microphone",
   voiceLocal: "This device",
   voicePhone: "Phone microphone",
   voiceAppleEngine: "Mac · Apple",
@@ -34,7 +62,7 @@ export const en = {
   voiceStarting: "Starting microphone…",
   voiceListening: "Listening",
   voiceLanguage: "Speech language",
-  voiceAuto: "Automatic (from the text)",
+  voiceAuto: "Auto",
   voiceHelp:
     "In Reader, press the microphone and read aloud: the text follows the words you say and already-read text dims. Tap a word to continue from it. Scroll manually to catch up. Play switches back to steady scrolling. Text in [square brackets] never needs to be spoken.",
   voicePrivacy:
@@ -54,7 +82,7 @@ export const en = {
   helpVoice:
     "Voice follow: in Reader, press the microphone and read aloud. The text follows your voice, read text dims, and tapping a word continues from it. Choose the speech language in Settings → Follow my voice. Works in browsers with speech recognition (Chrome, Edge, Safari).",
   privacyVoice:
-    "Your browser or its speech provider processes audio. With the phone microphone selected, recognized phrases travel through the paired connection to the computer. teleo. does not store audio or recognized phrases.",
+    "Your browser or its speech provider processes audio. With the phone microphone selected, recognized phrases travel through the paired connection to the computer. teleo. does not store audio or recognized phrases. Camera recordings are processed locally and saved only when you choose to share or download the video.",
   voiceLanguageError:
     "The browser cannot recognize this language. Choose another speech language in Settings → Follow my voice.",
   offShort: "Off",
@@ -137,6 +165,18 @@ export const en = {
     "In Chrome, Edge or Safari a microphone appears here: read aloud and the text moves with your voice.",
 
   pairTitle: "Connect your phone",
+  pairCodeTitle: "Or enter this code",
+  pairCodeHeading: "Connect to Teleo",
+  pairCodeInstructions:
+    "Open Connect phone on your computer and enter the four digits below the QR code.",
+  pairCodeOpen: "On your phone, open",
+  pairCodeHint: "Same Wi-Fi · valid for 2 minutes",
+  pairCodeEnter: "Enter the 4-digit code",
+  pairCodeConnect: "Connect",
+  pairCodeInvalid:
+    "Wrong or expired code. Check the code and use the same Wi-Fi.",
+  pairCodeLimited: "Too many attempts. Wait 2 minutes or scan the QR.",
+  pairCodeFailed: "Could not connect. Try again or scan the QR.",
   pairHelper:
     "Scan with your phone to connect and control Teleo. You can change script preview below.",
   pairWaiting: "Waiting for connection…",
@@ -197,6 +237,10 @@ export const en = {
     "This browser has no supported vibration API. Buttons still respond visually.",
   scriptFolder: "Script folder",
   allowPreview: "Allow script preview on this remote",
+  pairPreviewTitle: "Script preview",
+  pairPreviewDescription: "Allow the remote to view your script.",
+  pairCopyLink: "Copy link",
+  pairOpenLink: "Open link",
   previewSettingHelp:
     "Share script text only with the authorized phone. Playback controls work with preview off.",
   previewTooLarge:
@@ -289,11 +333,17 @@ export const en = {
   newScript: "New script",
   untitled: "Untitled",
   search: "Search scripts",
+  applySearch: "Search",
+  closeSearch: "Close search",
+  searchPlaceholder: "Search",
+  clearSearch: "Clear search",
   duplicate: "Duplicate",
   delete: "Move to trash",
   confirmDelete: "Move this script to trash?",
   import: "Import .txt / .docx",
   importFormats: "Text (.txt), Word (.docx) or a teleo. JSON backup",
+  exportMenu: "Export",
+  exportText: "Text (.txt)",
   export: "Export .txt",
   exportJSON: "Export JSON",
   title: "Script title",
@@ -310,7 +360,7 @@ export const en = {
   recoveredCopy: "Recovered draft",
   empty: "Choose a script or create your first one.",
   read: "Read",
-  exit: "Exit reader",
+  exit: "Back to editor",
   play: "Play",
   pause: "Pause",
   restart: "Restart",
@@ -335,6 +385,7 @@ export const en = {
   dark: "Dark",
   light: "Light",
   settings: "Reading settings",
+  appSettings: "Settings",
   physical: "Physical remote",
   r400: "Logitech R400 · keyboard preset",
   r400Backward: "Playing: speed −0.1× · Paused: scroll up (hold to continue)",
@@ -434,7 +485,35 @@ export const en = {
 };
 export type Key = keyof typeof en;
 export const uk: Record<Key, string> = {
-  voiceSource: "Джерело мікрофона",
+  cameraOpen: "Камера",
+  cameraClose: "Закрити камеру",
+  cameraRecord: "Почати запис",
+  cameraStop: "Зупинити запис",
+  cameraFront: "Фронтальна камера",
+  cameraREC: "REC",
+  cameraSaving: "Збереження…",
+  cameraSaved: "Дубль готовий",
+  cameraSave: "Зберегти",
+  cameraNew: "Новий дубль",
+  cameraNearLens: "Текст біля об’єктива",
+  cameraOpening: "Відкриття камери…",
+  cameraPermission:
+    "Дозвольте доступ до камери й мікрофона в налаштуваннях браузера.",
+  cameraUnavailable:
+    "Камера або запис недоступні. Відкрийте захищену HTTPS-сторінку в підтримуваному браузері.",
+  cameraInterrupted: "Камера або мікрофон перервані. Перевірте доступ.",
+  cameraRecordError: "Не вдалося записати відео.",
+  cameraDiscard: "Видалити незбережений дубль?",
+  dictation: "Голосове введення",
+  dictationHint: "Продиктуйте текст для сценарію.",
+  dictationStop: "Зупинити диктування",
+  dictationInsert: "Вставити текст",
+  dictationFallback:
+    "Якщо диктування браузера недоступне, скористайтеся мікрофоном клавіатури.",
+  dictationError:
+    "Диктування перервано. Спробуйте знову або скористайтеся мікрофоном клавіатури.",
+
+  voiceSource: "Мікрофон",
   voiceLocal: "Цей пристрій",
   voicePhone: "Мікрофон телефона",
   voiceAppleEngine: "Mac · Apple",
@@ -469,7 +548,7 @@ export const uk: Record<Key, string> = {
   voiceStarting: "Вмикаю мікрофон…",
   voiceListening: "Слухаю",
   voiceLanguage: "Мова мовлення",
-  voiceAuto: "Автоматично (за текстом)",
+  voiceAuto: "Авто",
   voiceHelp:
     "У режимі читання натисніть мікрофон і читайте вголос: текст рухається за вашими словами, а прочитане тьмяніє. Торкніться слова, щоб продовжити з нього. Прокрутіть вручну, щоб наздогнати. Кнопка відтворення повертає рівномірну прокрутку. Текст у [квадратних дужках] вимовляти не потрібно.",
   voicePrivacy:
@@ -490,7 +569,7 @@ export const uk: Record<Key, string> = {
   helpVoice:
     "Стеження за голосом: у режимі читання натисніть мікрофон і читайте вголос. Текст рухається за голосом, прочитане тьмяніє, а дотик до слова продовжує з нього. Мову мовлення можна вибрати в Налаштуваннях → Стежити за голосом. Працює в браузерах із розпізнаванням мовлення (Chrome, Edge, Safari).",
   privacyVoice:
-    "Звук обробляє браузер або його сервіс розпізнавання. Якщо вибрано мікрофон телефона, розпізнані фрази передаються через з’єднання пульта на комп’ютер. teleo. не зберігає звук або розпізнані фрази.",
+    "Звук обробляє браузер або його сервіс розпізнавання. Якщо вибрано мікрофон телефона, розпізнані фрази передаються через з’єднання пульта на комп’ютер. teleo. не зберігає звук або розпізнані фрази. Записи з камери обробляються локально та зберігаються лише за вашим вибором через поширення або завантаження відео.",
   voiceLanguageError:
     "Браузер не розпізнає цю мову. Виберіть іншу мову мовлення в Налаштуваннях → Стежити за голосом.",
   offShort: "Вимк.",
@@ -572,6 +651,18 @@ export const uk: Record<Key, string> = {
     "У Chrome, Edge чи Safari тут з’явиться мікрофон: читайте вголос — і текст рухатиметься за голосом.",
 
   pairTitle: "Підключіть телефон",
+  pairCodeTitle: "Або введіть цей код",
+  pairCodeHeading: "Підключення до Teleo",
+  pairCodeInstructions:
+    "Відкрийте підключення телефона на комп’ютері та введіть чотири цифри під QR-кодом.",
+  pairCodeOpen: "На телефоні відкрийте",
+  pairCodeHint: "Одна мережа Wi-Fi · діє 2 хвилини",
+  pairCodeEnter: "Введіть 4 цифри",
+  pairCodeConnect: "Підключити",
+  pairCodeInvalid:
+    "Невірний або прострочений код. Перевірте код і мережу Wi-Fi.",
+  pairCodeLimited: "Забагато спроб. Зачекайте 2 хвилини або відскануйте QR.",
+  pairCodeFailed: "Не вдалося підключити. Спробуйте ще раз або відскануйте QR.",
   pairHelper:
     "Відскануйте QR-код телефоном, щоб керувати Teleo. Перегляд тексту можна налаштувати нижче.",
   pairWaiting: "Очікування підключення…",
@@ -631,6 +722,10 @@ export const uk: Record<Key, string> = {
     "Цей браузер не підтримує стандартну вібрацію. Кнопки реагують візуально.",
   scriptFolder: "Папка тексту",
   allowPreview: "Дозволити перегляд тексту на цьому пульті",
+  pairPreviewTitle: "Перегляд тексту",
+  pairPreviewDescription: "Дозволити пульту переглядати текст.",
+  pairCopyLink: "Копіювати посилання",
+  pairOpenLink: "Відкрити посилання",
   previewSettingHelp:
     "Текст доступний лише авторизованому телефону. Керування працює й без перегляду тексту.",
   previewTooLarge:
@@ -723,11 +818,17 @@ export const uk: Record<Key, string> = {
   newScript: "Новий текст",
   untitled: "Без назви",
   search: "Пошук текстів",
+  applySearch: "Знайти",
+  closeSearch: "Закрити пошук",
+  searchPlaceholder: "Пошук",
+  clearSearch: "Очистити пошук",
   duplicate: "Створити копію",
   delete: "До кошика",
   confirmDelete: "Перемістити цей текст до кошика?",
   import: "Імпорт .txt / .docx",
   importFormats: "Текст (.txt), Word (.docx) або резервна копія teleo. JSON",
+  exportMenu: "Експорт",
+  exportText: "Текст (.txt)",
   export: "Експорт .txt",
   exportJSON: "Експорт JSON",
   title: "Назва тексту",
@@ -744,7 +845,7 @@ export const uk: Record<Key, string> = {
   recoveredCopy: "Відновлена чернетка",
   empty: "Виберіть текст або створіть перший.",
   read: "Читати",
-  exit: "Вийти з читання",
+  exit: "До редактора",
   play: "Пуск",
   pause: "Пауза",
   restart: "Спочатку",
@@ -769,6 +870,7 @@ export const uk: Record<Key, string> = {
   dark: "Темний",
   light: "Світлий",
   settings: "Налаштування читання",
+  appSettings: "Налаштування",
   physical: "Фізичний пульт",
   r400: "Logitech R400 · клавіатурний профіль",
   r400Backward:
@@ -869,7 +971,35 @@ export const uk: Record<Key, string> = {
   back: "Назад",
 };
 export const ru: Record<Key, string> = {
-  voiceSource: "Источник микрофона",
+  cameraOpen: "Камера",
+  cameraClose: "Закрыть камеру",
+  cameraRecord: "Начать запись",
+  cameraStop: "Остановить запись",
+  cameraFront: "Фронтальная камера",
+  cameraREC: "REC",
+  cameraSaving: "Сохранение…",
+  cameraSaved: "Дубль готов",
+  cameraSave: "Сохранить",
+  cameraNew: "Новый дубль",
+  cameraNearLens: "Текст возле объектива",
+  cameraOpening: "Открытие камеры…",
+  cameraPermission:
+    "Разрешите доступ к камере и микрофону в настройках браузера.",
+  cameraUnavailable:
+    "Камера или запись недоступны. Откройте защищённую HTTPS-страницу в поддерживаемом браузере.",
+  cameraInterrupted: "Камера или микрофон прерваны. Проверьте доступ.",
+  cameraRecordError: "Не удалось записать видео.",
+  cameraDiscard: "Удалить несохранённый дубль?",
+  dictation: "Голосовой ввод",
+  dictationHint: "Продиктуйте текст для сценария.",
+  dictationStop: "Остановить диктовку",
+  dictationInsert: "Вставить текст",
+  dictationFallback:
+    "Если диктовка браузера недоступна, используйте микрофон клавиатуры.",
+  dictationError:
+    "Диктовка прервана. Повторите или воспользуйтесь микрофоном клавиатуры.",
+
+  voiceSource: "Микрофон",
   voiceLocal: "Это устройство",
   voicePhone: "Микрофон телефона",
   voiceAppleEngine: "Mac · Apple",
@@ -904,7 +1034,7 @@ export const ru: Record<Key, string> = {
   voiceStarting: "Включаю микрофон…",
   voiceListening: "Слушаю",
   voiceLanguage: "Язык речи",
-  voiceAuto: "Автоматически (по тексту)",
+  voiceAuto: "Авто",
   voiceHelp:
     "В режиме чтения нажмите микрофон и читайте вслух: текст движется за вашими словами, а прочитанное тускнеет. Коснитесь слова, чтобы продолжить с него. Прокрутите вручную, чтобы догнать. Кнопка воспроизведения возвращает равномерную прокрутку. Текст в [квадратных скобках] произносить не нужно.",
   voicePrivacy:
@@ -925,7 +1055,7 @@ export const ru: Record<Key, string> = {
   helpVoice:
     "Слежение за голосом: в режиме чтения нажмите микрофон и читайте вслух. Текст движется за голосом, прочитанное тускнеет, а касание слова продолжает с него. Язык речи можно выбрать в Настройках → Следить за голосом. Работает в браузерах с распознаванием речи (Chrome, Edge, Safari).",
   privacyVoice:
-    "Звук обрабатывает браузер или его сервис распознавания. Если выбран микрофон телефона, распознанные фразы передаются через соединение пульта на компьютер. teleo. не хранит звук или распознанные фразы.",
+    "Звук обрабатывает браузер или его сервис распознавания. Если выбран микрофон телефона, распознанные фразы передаются через соединение пульта на компьютер. teleo. не хранит звук или распознанные фразы. Записи с камеры обрабатываются локально и сохраняются только по вашему выбору через отправку или загрузку видео.",
   voiceLanguageError:
     "Браузер не распознаёт этот язык. Выберите другой язык речи в Настройках → Следить за голосом.",
   offShort: "Выкл.",
@@ -1007,6 +1137,19 @@ export const ru: Record<Key, string> = {
     "В Chrome, Edge или Safari здесь появится микрофон: читайте вслух — и текст будет двигаться за голосом.",
 
   pairTitle: "Подключите телефон",
+  pairCodeTitle: "Или введите этот код",
+  pairCodeHeading: "Подключение к Teleo",
+  pairCodeInstructions:
+    "Откройте подключение телефона на компьютере и введите четыре цифры под QR-кодом.",
+  pairCodeOpen: "На телефоне откройте",
+  pairCodeHint: "Одна сеть Wi-Fi · действует 2 минуты",
+  pairCodeEnter: "Введите 4 цифры",
+  pairCodeConnect: "Подключить",
+  pairCodeInvalid: "Неверный или просроченный код. Проверьте код и сеть Wi-Fi.",
+  pairCodeLimited:
+    "Слишком много попыток. Подождите 2 минуты или отсканируйте QR.",
+  pairCodeFailed:
+    "Не удалось подключиться. Попробуйте ещё раз или отсканируйте QR.",
   pairHelper:
     "Отсканируйте QR-код телефоном, чтобы управлять Teleo. Просмотр текста можно настроить ниже.",
   pairWaiting: "Ожидание подключения…",
@@ -1066,6 +1209,10 @@ export const ru: Record<Key, string> = {
     "Этот браузер не поддерживает стандартную вибрацию. Кнопки реагируют визуально.",
   scriptFolder: "Папка текста",
   allowPreview: "Разрешить просмотр текста на этом пульте",
+  pairPreviewTitle: "Просмотр текста",
+  pairPreviewDescription: "Разрешить пульту видеть текст.",
+  pairCopyLink: "Копировать ссылку",
+  pairOpenLink: "Открыть ссылку",
   previewSettingHelp:
     "Текст доступен только авторизованному телефону. Управление работает и без просмотра текста.",
   previewTooLarge:
@@ -1159,11 +1306,17 @@ export const ru: Record<Key, string> = {
   newScript: "Новый текст",
   untitled: "Без названия",
   search: "Поиск текстов",
+  applySearch: "Найти",
+  closeSearch: "Закрыть поиск",
+  searchPlaceholder: "Поиск",
+  clearSearch: "Очистить поиск",
   duplicate: "Создать копию",
   delete: "В корзину",
   confirmDelete: "Переместить этот текст в корзину?",
   import: "Импорт .txt / .docx",
   importFormats: "Текст (.txt), Word (.docx) или резервная копия teleo. JSON",
+  exportMenu: "Экспорт",
+  exportText: "Текст (.txt)",
   export: "Экспорт .txt",
   exportJSON: "Экспорт JSON",
   title: "Название текста",
@@ -1181,7 +1334,7 @@ export const ru: Record<Key, string> = {
   recoveredCopy: "Восстановленный черновик",
   empty: "Выберите текст или создайте первый.",
   read: "Читать",
-  exit: "Выйти из чтения",
+  exit: "В редактор",
   play: "Пуск",
   pause: "Пауза",
   restart: "Сначала",
@@ -1206,6 +1359,7 @@ export const ru: Record<Key, string> = {
   dark: "Тёмное",
   light: "Светлое",
   settings: "Настройки чтения",
+  appSettings: "Настройки",
   physical: "Физический пульт",
   r400: "Logitech R400 · клавиатурный профиль",
   r400Backward:

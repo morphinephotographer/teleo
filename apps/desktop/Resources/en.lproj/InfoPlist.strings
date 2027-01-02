@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Allow teleo. to hear your voice so the script can follow your speech.";
+"NSSpeechRecognitionUsageDescription" = "Apple recognizes your speech to locate the current line and may process audio on its servers.";

@@ -39,7 +39,10 @@ export function ActionDialog({
       onClose={() => {
         if (!busy) onClose();
       }}
-      className="action-dialog"
+      className={
+        "action-dialog action-dialog-compact" +
+        (label ? " action-dialog-name" : "")
+      }
     >
       <form
         onSubmit={async (e) => {
@@ -67,7 +70,7 @@ export function ActionDialog({
       >
         {label && (
           <label>
-            {label}
+            <span className="sr-only">{label}</span>
             <input
               ref={input}
               value={value}

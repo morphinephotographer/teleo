@@ -1,3 +1,4 @@
+import { desktop } from "./mac-studio";
 import { useEffect, useId, useRef, useState } from "react";
 import { Popover } from "./menus";
 import { Sheet } from "./ui";
@@ -8,6 +9,41 @@ const options = [
   { value: "ru", label: "Русский" },
 ] as const;
 const abbreviations = { en: "EN", uk: "UA", ru: "RU" };
+/** Studio settings keep all interface languages visible; the remote keeps its compact picker. */
+export function LanguageList({
+  value,
+  onChange,
+  label,
+}: {
+  value: Locale;
+  onChange: (locale: Locale) => void;
+  label: string;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="settings-language-list">
+      <legend>{label}</legend>
+      <div className="settings-language-options">
+        {options.map((option) => (
+          <label key={option.value} className="settings-language-option">
+            <input
+              type="radio"
+              className="sr-only"
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+            />
+            <span lang={option.value}>{option.label}</span>
+            <span className="language-check" aria-hidden="true">
+              ✓
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 export function LanguageControl({
   value,
   onChange,
@@ -55,7 +91,7 @@ export function LanguageControl({
       {value === option.value && <span aria-hidden="true">✓</span>}
     </button>
   ));
-  if (typeof HTMLElement.prototype.showPopover === "function")
+  if (desktop || typeof HTMLElement.prototype.showPopover === "function")
     return (
       <Popover
         label={label}

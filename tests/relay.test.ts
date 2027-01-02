@@ -124,6 +124,79 @@ afterAll(async () => {
   if (persistence) await rm(persistence, { recursive: true, force: true });
 });
 describe("real Durable Object runtime", () => {
+  it("four-digit code pairs only on the same network, one use, and requires host approval", async () => {
+    const ip = "192.0.2.19";
+    const response = await mf.dispatchFetch("http://local/api/rooms?manual=1", {
+      method: "POST",
+      headers: { Origin: origin, "CF-Connecting-IP": ip },
+    });
+    expect(response.status).toBe(200);
+    const room = (await response.json()) as {
+      id: string;
+      host: string;
+      invite: string;
+      code: string;
+    };
+    expect(room.code).toMatch(/^\d{4}$/);
+    const host = await peer(room.id, room.host);
+    await host.next("waiting");
+    const claim = (code: string, address = ip) =>
+      mf.dispatchFetch("http://local/api/pair-code", {
+        method: "POST",
+        body: code,
+        headers: { Origin: origin, "CF-Connecting-IP": address },
+      });
+    expect((await claim(room.code, "192.0.2.20")).status).toBe(410);
+    expect((await claim("abcd")).status).toBe(400);
+    const result = await claim(room.code);
+    expect(result.status).toBe(200);
+    expect(result.headers.get("Cache-Control")).toBe("no-store");
+    const { pair } = (await result.json()) as { pair: string };
+    expect(pair).toMatch(new RegExp("^" + room.id + "\\.[a-f0-9]{64}$"));
+    expect(pair).not.toBe(room.id + "." + room.invite);
+    expect((await claim(room.code)).status).toBe(410);
+    const phone = await peer(room.id, pair.split(".")[1]);
+    expect(await host.next("approval")).toMatchObject({ manual: true });
+    await phone.next("waiting");
+    expect(phone.messages.some((m) => m.type === "connected")).toBe(false);
+    host.send({ type: "allow" });
+    await phone.next("connected");
+    phone.send({
+      type: "command",
+      id: crypto.randomUUID(),
+      command: { action: "pause" },
+    });
+    await host.next("command");
+    host.send({ type: "revoke" });
+    await phone.waitClosed();
+  });
+  it("manual codes reject cancelled invitations and limit attempts", async () => {
+    const ip = "192.0.2.21";
+    const response = await mf.dispatchFetch("http://local/api/rooms?manual=1", {
+      method: "POST",
+      headers: { Origin: origin, "CF-Connecting-IP": ip },
+    });
+    const room = (await response.json()) as {
+      id: string;
+      host: string;
+      code: string;
+    };
+    const host = await peer(room.id, room.host);
+    await host.next("waiting");
+    host.send({ type: "revoke" });
+    await host.waitClosed();
+    const claim = (code: string) =>
+      mf.dispatchFetch("http://local/api/pair-code", {
+        method: "POST",
+        body: code,
+        headers: { Origin: origin, "CF-Connecting-IP": ip },
+      });
+    expect((await claim(room.code)).status).toBe(410);
+    for (let i = 0; i < 4; i++)
+      expect((await claim(room.code)).status).toBe(410);
+    expect((await claim(room.code)).status).toBe(429);
+  });
+
   it("accepts over 1000 commands without forgetting earlier replay IDs", async () => {
     const { host, phone } = await session();
     host.send({ type: "allow" });

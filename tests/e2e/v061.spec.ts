@@ -99,10 +99,10 @@ for (const locale of ["en", "uk", "ru"] as const) {
       )
       .toBeGreaterThan(0);
     await pair
-      .getByRole("button", { name: t.copy, exact: true })
+      .getByRole("button", { name: t.pairCopyLink, exact: true })
       .scrollIntoViewIfNeeded();
     await expect(
-      pair.getByRole("button", { name: t.copy, exact: true }),
+      pair.getByRole("button", { name: t.pairCopyLink, exact: true }),
     ).toBeInViewport();
     await pair.locator("img").scrollIntoViewIfNeeded();
     const invite = (await link.getAttribute("href"))!;

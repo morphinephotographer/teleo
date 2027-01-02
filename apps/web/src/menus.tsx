@@ -1,4 +1,5 @@
 import { useId, useRef, useState, useEffect, type ReactNode } from "react";
+import { desktop } from "./mac-studio";
 import { Icon, Sheet } from "./ui";
 
 const supportsPopover = () =>
@@ -16,6 +17,7 @@ export function Popover({
   width = 220,
   maxHeight = 400,
   onOpenChange,
+  triggerTitle,
   triggerClassName = "",
   align = "start",
 }: {
@@ -29,13 +31,18 @@ export function Popover({
   width?: number;
   maxHeight?: number;
   onOpenChange?: (open: boolean) => void;
+  triggerTitle?: string;
   triggerClassName?: string;
   /** "end" lines the popup's right edge up with the trigger's; "center" centres it. */
   align?: "start" | "end" | "center";
 }) {
   const id = useId();
   const anchor = useRef<HTMLButtonElement>(null),
-    popup = useRef<HTMLDivElement>(null);
+    popup = useRef<HTMLDivElement | HTMLDialogElement | null>(null);
+  // WKWebView can expose popover methods without hiding inactive menus.
+  // Dialogs use the top layer even on Macs without full popover support.
+  const useDialog = desktop || !supportsPopover();
+  const Surface = useDialog ? "dialog" : "div";
   const [open, setOpen] = useState(false);
   const focusFirst = useRef(false),
     typeahead = useRef({ text: "", at: 0 });
@@ -82,7 +89,9 @@ export function Popover({
       ) + "px";
   };
   const hide = (restore = true) => {
-    popup.current?.hidePopover();
+    const el = popup.current;
+    if (el instanceof HTMLDialogElement) el.close();
+    else el?.hidePopover();
     if (restore) anchor.current?.focus();
   };
   useEffect(() => {
@@ -105,6 +114,55 @@ export function Popover({
         '[role="option"]:not([disabled]),[role="menuitem"]:not([disabled])',
       ) || [],
     );
+  const changed = (now: boolean) => {
+    setOpen(now);
+    onOpenChange?.(now);
+    if (now) {
+      position();
+      requestAnimationFrame(() => {
+        if (!visible()) return;
+        // A pointer-opened settings panel should not highlight its first field.
+        if (
+          kind === "dialog" &&
+          !focusFirst.current &&
+          (className === "top-settings" || className === "voice-source-picker")
+        ) {
+          popup.current?.focus({ preventScroll: true });
+          return;
+        }
+        const options =
+          kind === "dialog"
+            ? Array.from(
+                popup.current?.querySelectorAll<HTMLElement>(
+                  "summary,button:not([disabled]),input:not([disabled]),select:not([disabled])",
+                ) || [],
+              ).filter((el) => el.getClientRects().length > 0)
+            : items();
+        (
+          options.find((el) => el.getAttribute("aria-selected") === "true") ||
+          options[0]
+        )?.focus();
+        focusFirst.current = false;
+      });
+    }
+  };
+  const visible = () => {
+    const el = popup.current;
+    return el instanceof HTMLDialogElement
+      ? el.open
+      : el?.matches(":popover-open");
+  };
+  const show = () => {
+    const el = popup.current;
+    if (!el || visible()) return;
+    if (el instanceof HTMLDialogElement) {
+      el.showModal();
+      changed(true);
+    } else {
+      el.showPopover();
+      position();
+    }
+  };
   return (
     <div className={"teleo-picker " + className}>
       <button
@@ -117,22 +175,21 @@ export function Popover({
         }
         role={kind === "listbox" ? "combobox" : undefined}
         aria-label={label}
+        title={triggerTitle ?? label}
         aria-haspopup={kind}
         aria-expanded={open}
         aria-controls={id}
-        popoverTarget={id}
+        popoverTarget={useDialog ? undefined : id}
         onClick={(e) => {
           e.preventDefault();
-          const el = popup.current;
-          if (!el) return;
-          if (el.matches(":popover-open")) hide();
+          if (visible()) hide();
           else {
-            el.showPopover();
-            position();
+            focusFirst.current = e.detail === 0;
+            show();
           }
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape" && popup.current?.matches(":popover-open")) {
+          if (e.key === "Escape" && visible()) {
             e.preventDefault();
             e.stopPropagation();
             hide();
@@ -141,50 +198,43 @@ export function Popover({
           if (["ArrowDown", "ArrowUp"].includes(e.key)) {
             e.preventDefault();
             focusFirst.current = true;
-            popup.current?.showPopover();
-            position();
+            show();
           }
         }}
       >
         {trigger || (kind === "menu" ? label : label)}
         {kind === "listbox" && showChevron && (
           <span className="picker-chevron" aria-hidden="true">
-            <Icon name="chevron" />
+            <Icon name={open ? "close" : "chevron"} />
           </span>
         )}
       </button>
-      <div
+      <Surface
         id={id}
-        ref={popup}
-        popover="auto"
+        ref={(node: HTMLDialogElement | HTMLDivElement | null) => {
+          popup.current = node;
+        }}
+        popover={useDialog ? undefined : "auto"}
+        onClose={useDialog ? () => changed(false) : undefined}
         className="teleo-popover"
+        tabIndex={kind === "dialog" && !useDialog ? -1 : undefined}
         role={kind}
         aria-label={label}
         onToggle={(e) => {
           const now = (e.nativeEvent as ToggleEvent).newState === "open";
-          setOpen(now);
-          onOpenChange?.(now);
-          if (now) {
-            position();
-            requestAnimationFrame(() => {
-              const options =
-                kind === "dialog"
-                  ? Array.from(
-                      popup.current?.querySelectorAll<HTMLElement>(
-                        "summary,button:not([disabled]),input:not([disabled])",
-                      ) || [],
-                    ).filter((el) => el.getClientRects().length > 0)
-                  : items();
-              (
-                options.find(
-                  (el) => el.getAttribute("aria-selected") === "true",
-                ) || options[0]
-              )?.focus();
-              focusFirst.current = false;
-            });
-          }
+          if (!useDialog) changed(now);
         }}
         onClick={(e) => {
+          if (useDialog && e.target === e.currentTarget) {
+            const r = e.currentTarget.getBoundingClientRect();
+            if (
+              e.clientX < r.left ||
+              e.clientX > r.right ||
+              e.clientY < r.top ||
+              e.clientY > r.bottom
+            )
+              hide();
+          }
           if (
             kind !== "dialog" &&
             (e.target as HTMLElement).closest(
@@ -235,7 +285,7 @@ export function Popover({
         }}
       >
         {children}
-      </div>
+      </Surface>
     </div>
   );
 }
@@ -248,7 +298,9 @@ export function TeleoSelect({
   className = "",
   align,
   detail,
+  triggerIcon,
 }: {
+  triggerIcon?: ReactNode;
   label: string;
   value: string;
   options: SelectOption[];
@@ -258,7 +310,7 @@ export function TeleoSelect({
   /** A second line inside the trigger (e.g. save status and length). */
   detail?: ReactNode;
 }) {
-  if (!supportsPopover())
+  if (!desktop && !supportsPopover() && !triggerIcon)
     return (
       <>
         <select
@@ -282,9 +334,16 @@ export function TeleoSelect({
       kind="listbox"
       className={className}
       align={align}
+      showChevron={!triggerIcon}
+      triggerTitle={
+        triggerIcon ? options.find((o) => o.value === value)?.label : undefined
+      }
       trigger={
         <>
-          <span>{options.find((o) => o.value === value)?.label || label}</span>
+          {triggerIcon}
+          <span className={triggerIcon ? "sr-only" : undefined}>
+            {options.find((o) => o.value === value)?.label || label}
+          </span>
           {detail && <small className="picker-detail">{detail}</small>}
         </>
       }
@@ -393,7 +452,7 @@ export function TeleoMenu({
   trigger?: ReactNode;
   closeLabel: string;
 }) {
-  if (!supportsPopover())
+  if (!desktop && !supportsPopover())
     return (
       <div className={"teleo-picker " + className}>
         <FallbackMenu

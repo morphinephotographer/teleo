@@ -76,14 +76,13 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
     let window: NSWindow
     let webView: WKWebView
     private let awake = Awake()
-    private var themeObservation: NSKeyValueObservation?
     private var revealed = false
     /// The next navigation is our own page, not a click.
     private var openingPage = false
     let speech = SpeechService()
     private(set) var selfTest: SelfTest?
 
-    static let lightBackground = NSColor(srgbRed: 0xF5 / 255, green: 0xF5 / 255, blue: 0xF7 / 255, alpha: 1)
+    static let studioBackground = NSColor(srgbRed: 0x17 / 255, green: 0x17 / 255, blue: 0x19 / 255, alpha: 1)
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -105,8 +104,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         webView = WKWebView(frame: .zero, configuration: config)
         webView.allowsMagnification = false
         webView.allowsBackForwardNavigationGestures = false
-        webView.setValue(false, forKey: "drawsBackground")  // no white flash
-        webView.underPageBackgroundColor = Self.lightBackground
+        webView.underPageBackgroundColor = Self.studioBackground
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
@@ -115,7 +113,17 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         window.title = "teleo."
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = Self.lightBackground
+        // The native compact unified toolbar retains system traffic-light
+        // alignment without wasting a tall titlebar. Keep the actual controls;
+        // never move their frames or replace them with custom buttons.
+        let toolbar = NSToolbar(identifier: "teleo.main.titlebar")
+        toolbar.allowsUserCustomization = false
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unifiedCompact
+        window.titlebarSeparatorStyle = .none
+        window.backgroundColor = Self.studioBackground
+        window.appearance = NSAppearance(named: .darkAqua)
         window.minSize = NSSize(width: 360, height: 480)
         window.collectionBehavior = [.fullScreenPrimary, .managed]
         window.tabbingMode = .disallowed
@@ -126,6 +134,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
 
         super.init()
 
+        controller.add(WeakHandler(self), name: "teleoLocale")
         controller.add(WeakHandler(self), name: "teleoWake")
         controller.add(WeakHandler(self), name: "teleoSpeech")
         speech.emit = { [weak self] id, type, detail in
@@ -135,19 +144,7 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         webView.uiDelegate = self
         window.delegate = self
 
-        // The page sets <meta name="theme-color"> to its own background; the
-        // title bar follows it so the window looks like one surface.
-        themeObservation = webView.observe(\.themeColor, options: [.new]) { [weak self] view, _ in
-            MainActor.assumeIsolated {
-                guard let self, let color = view.themeColor else { return }
-                self.window.backgroundColor = color
-                self.webView.underPageBackgroundColor = color
-                let dark = (color.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.5
-                self.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            }
-        }
-
-        selfTest = SelfTest(browser: self)
+        if Bundle.main.infoDictionary?["TeleoStoreBuild"] as? Bool != true { selfTest = SelfTest(browser: self) }
         open(selfTest?.address ?? startURL)
         // Show the window as soon as the first frame is ready (or after a short
         // safety delay), so there is never a blank white window.
@@ -268,6 +265,8 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         }
     }
 
+    private var exports: [ObjectIdentifier: ScriptExport] = [:]
+
     func download(
         _ download: WKDownload, decideDestinationUsing response: URLResponse,
         suggestedFilename: String,
@@ -278,9 +277,32 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
         panel.canCreateDirectories = true
         panel.beginSheetModal(for: window) { result in
             guard result == .OK, let url = panel.url else { completionHandler(nil); return }
-            try? FileManager.default.removeItem(at: url)  // the user already confirmed replacing it
-            completionHandler(url)
+            let job = ScriptExport(destination: url)
+            self.exports[ObjectIdentifier(download)] = job
+            completionHandler(job.staging)
         }
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let job = exports.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        do {
+            try job.finish()
+        } catch {
+            showExportError(error)
+        }
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        guard let job = exports.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        job.discard()
+        showExportError(error)
+    }
+
+    private func showExportError(_ error: Error) {
+        let alert = NSAlert(error: error)
+        alert.messageText = (NSApp.delegate as? AppDelegate)?.tr("Export failed") ?? "Export failed"
+        alert.informativeText = error.localizedDescription
+        alert.beginSheetModal(for: window)
     }
 
     // MARK: Permissions and dialogs
@@ -319,7 +341,10 @@ final class BrowserController: NSObject, NSWindowDelegate, WKNavigationDelegate,
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame else { return }
-        if message.name == "teleoWake" {
+        if message.name == "teleoLocale", let locale = message.body as? String,
+           ["ru","uk","en"].contains(locale) {
+            (NSApp.delegate as? AppDelegate)?.updateLanguage(locale)
+        } else if message.name == "teleoWake" {
             awake.set((message.body as? Bool) ?? false)
         } else if message.name == "teleoSpeech", let request = message.body as? [String: Any] {
             speech.handle(request)
@@ -378,54 +403,90 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)
     }
-    @objc func openSite() { NSWorkspace.shared.open(URL(string: "https://teleo.cc/help")!) }
+    @objc func openSite() { pageCommand("help") }
+
+    private var language = Bundle.main.preferredLocalizations.first ?? "en"
+    func updateLanguage(_ locale: String) {
+        guard language != locale else { return }
+        language = locale
+        NSApp.mainMenu = makeMenu()
+    }
+    fileprivate func tr(_ key: String) -> String {
+        guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+            let bundle = Bundle(path: path) else { return key }
+        return bundle.localizedString(forKey: key, value: key, table: "Menu")
+    }
+    private func pageCommand(_ name: String) {
+        browser.webView.callAsyncJavaScript(
+            "window.dispatchEvent(new CustomEvent('teleo-menu',{detail:name}))",
+            arguments: ["name":name], in: nil, in: .page, completionHandler: nil)
+    }
+    @objc func newScript() { pageCommand("new") }
+    @objc func settings() { pageCommand("settings") }
+    @objc func exportText() { pageCommand("export") }
+    @objc func exportJSON() { pageCommand("exportJSON") }
+    @objc func backupLibrary() { pageCommand("backup") }
+    @objc func openScript() { pageCommand("import") }
 
     private func makeMenu() -> NSMenu {
         let main = NSMenu()
 
         let app = NSMenu()
-        app.addItem(withTitle: "About teleo.", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: tr("About teleo."), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: tr("Settings…"), action: #selector(settings), keyEquivalent: ",").target = self
         app.addItem(.separator())
-        app.addItem(withTitle: "Hide teleo.", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        let others = app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: tr("Hide teleo."), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let others = app.addItem(withTitle: tr("Hide Others"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         others.keyEquivalentModifierMask = [.command, .option]
-        app.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        app.addItem(withTitle: tr("Show All"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         app.addItem(.separator())
-        app.addItem(withTitle: "Quit teleo.", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: tr("Quit teleo."), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(withTitle: "teleo.", action: nil, keyEquivalent: "").submenu = app
+
+        let file = NSMenu(title: tr("File"))
+        file.addItem(withTitle: tr("New Script"), action: #selector(newScript), keyEquivalent: "n").target = self
+        file.addItem(withTitle: tr("Import…"), action: #selector(openScript), keyEquivalent: "o").target = self
+        file.addItem(.separator())
+        let export = file.addItem(withTitle: tr("Export Text…"), action: #selector(exportText), keyEquivalent: "e")
+        export.keyEquivalentModifierMask = [.command, .shift]
+        export.target = self
+        file.addItem(withTitle: tr("Export Script as JSON…"), action: #selector(exportJSON), keyEquivalent: "").target = self
+        file.addItem(withTitle: tr("Export All Scripts…"), action: #selector(backupLibrary), keyEquivalent: "").target = self
+        file.addItem(.separator())
+        file.addItem(withTitle: tr("Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        main.addItem(withTitle: tr("File"), action: nil, keyEquivalent: "").submenu = file
 
         // Standard edit commands go to the page (typing, copy/paste, undo in the editor).
         // ⌘F is left to the page's own Find and replace.
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        let edit = NSMenu(title: tr("Edit"))
+        edit.addItem(withTitle: tr("Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: tr("Redo"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        edit.addItem(withTitle: tr("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: tr("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: tr("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: tr("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        main.addItem(withTitle: tr("Edit"), action: nil, keyEquivalent: "").submenu = edit
 
-        let view = NSMenu(title: "View")
-        view.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "r").target = self
-        view.addItem(withTitle: "Studio", action: #selector(goHome), keyEquivalent: "0").target = self
+        let view = NSMenu(title: tr("View"))
+        view.addItem(withTitle: tr("Reload"), action: #selector(reload), keyEquivalent: "r").target = self
+        view.addItem(withTitle: tr("Studio"), action: #selector(goHome), keyEquivalent: "0").target = self
         view.addItem(.separator())
-        let full = view.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        let full = view.addItem(withTitle: tr("Enter Full Screen"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         full.keyEquivalentModifierMask = [.command, .control]
-        main.addItem(withTitle: "View", action: nil, keyEquivalent: "").submenu = view
+        main.addItem(withTitle: tr("View"), action: nil, keyEquivalent: "").submenu = view
 
-        let window = NSMenu(title: "Window")
-        window.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        window.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        main.addItem(withTitle: "Window", action: nil, keyEquivalent: "").submenu = window
+        let window = NSMenu(title: tr("Window"))
+        window.addItem(withTitle: tr("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: tr("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        main.addItem(withTitle: tr("Window"), action: nil, keyEquivalent: "").submenu = window
         NSApp.windowsMenu = window
 
-        let help = NSMenu(title: "Help")
-        help.addItem(withTitle: "teleo. Help", action: #selector(openSite), keyEquivalent: "?").target = self
-        help.addItem(withTitle: "Copy Voice Report", action: #selector(copyVoiceReport), keyEquivalent: "").target = self
-        main.addItem(withTitle: "Help", action: nil, keyEquivalent: "").submenu = help
+        let help = NSMenu(title: tr("Help"))
+        help.addItem(withTitle: tr("teleo. Help"), action: #selector(openSite), keyEquivalent: "?").target = self
+        help.addItem(withTitle: tr("Copy Voice Report"), action: #selector(copyVoiceReport), keyEquivalent: "").target = self
+        main.addItem(withTitle: tr("Help"), action: nil, keyEquivalent: "").submenu = help
         NSApp.helpMenu = help
 
         return main

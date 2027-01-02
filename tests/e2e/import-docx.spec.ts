@@ -1,3 +1,4 @@
+import { currentScriptTitle } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dictionaries } from "../../apps/web/src/i18n";
@@ -44,9 +45,7 @@ test("a Word .docx imports as a script with its paragraphs", async ({
   const body = page.getByRole("textbox", { name: t.body, exact: true });
   await expect(body).toHaveValue(/^Вступление\n\nДобрый вечер!/);
   await expect(body).toHaveValue(/Спасибо! \[пауза\]$/);
-  await expect(page.getByRole("textbox", { name: t.title })).toHaveValue(
-    "Выступление",
-  );
+  await expect(currentScriptTitle(page)).toHaveText("Выступление");
 });
 
 test("an old .doc explains how to convert it", async ({ page }) => {

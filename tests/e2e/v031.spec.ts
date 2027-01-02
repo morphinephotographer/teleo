@@ -1,3 +1,4 @@
+import { renameCurrentScript } from "./helpers";
 import { prepareReader } from "./helpers";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
@@ -23,9 +24,7 @@ async function create(page: Page, locale = "en") {
     .getByRole("button", { name: t.newScript, exact: true })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("A clear voice");
+  await renameCurrentScript(page, t, "A clear voice");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill(
@@ -121,9 +120,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
     );
     // Editor folder is a separate, bottom-edge instance of the shared picker.
     if (info.project.name === "mobile")
-      await page
-        .getByRole("button", { name: t.closeLibrary, exact: true })
-        .click();
+      await page.locator("header .topbar-library").click();
     const assigned = page.getByRole("combobox", {
       name: t.scriptFolder,
       exact: true,
@@ -148,10 +145,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
     await library
       .getByRole("button", { name: t.newScript, exact: true })
       .click();
-    await page
-      .getByRole("textbox", { name: t.title, exact: true })
-      .fill("Second document");
-    await page.getByRole("textbox", { name: t.title, exact: true }).blur();
+    await renameCurrentScript(page, t, "Second document");
     await byLabel(
       page
         .locator("header")
@@ -281,10 +275,7 @@ test("picker positioning at every required viewport; outside/Escape and dark she
         path: `docs/screenshots/v06-${size.width}-studio.png`,
       });
     if (info.project.name === "desktop" && size.width === 834) {
-      await page
-        .locator(".library")
-        .getByRole("button", { name: t.closeLibrary, exact: true })
-        .click();
+      await page.locator("header .topbar-library").click();
       await expect(
         page.getByRole("textbox", { name: t.body, exact: true }),
       ).toBeVisible();
@@ -321,11 +312,7 @@ test("picker positioning at every required viewport; outside/Escape and dark she
   await expect(page.locator(".reader")).toBeVisible();
   await chooseSelect(immersiveLanguage, "en");
   await page.getByRole("button", { name: t.exit, exact: true }).click();
-  const darkSheet = await openSettings(page, t, "appearance");
-  await darkSheet
-    .getByRole("group", { name: t.interfaceTheme, exact: true })
-    .getByRole("button", { name: t.dark, exact: true })
-    .click();
+  await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
   await closeSettings(page, t);
   const darkMenu = await popup(
     page
@@ -562,9 +549,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
     await expect(phone.locator(".remote-text")).toContainText(
       "Updated live words.",
     );
-    await page
-      .getByRole("textbox", { name: t.title, exact: true })
-      .fill("Revised title");
+    await renameCurrentScript(page, t, "Revised title");
 
     if (!(await page.locator(".library").isVisible()))
       await page
@@ -575,9 +560,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
       .locator(".library")
       .getByRole("button", { name: t.newScript, exact: true })
       .click();
-    await page
-      .getByRole("textbox", { name: t.title, exact: true })
-      .fill("Another script");
+    await renameCurrentScript(page, t, "Another script");
     await page
       .getByRole("textbox", { name: t.body, exact: true })
       .fill("Different live content after script switching.");

@@ -1,7 +1,13 @@
+import { renameCurrentScript, currentScriptTitle } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { dictionaries, type Locale } from "../../apps/web/src/i18n";
 import { createScript, exportBundle } from "../../packages/protocol/domain";
-import { chooseSelect, prepareReader } from "./helpers";
+import {
+  chooseSelect,
+  openSettings,
+  chooseStudioLanguage,
+  exitReader,
+} from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -46,7 +52,7 @@ async function seed(page: Page, count = 4, locale: Locale = "ru") {
             mirrorVertical: false,
             focusLine: true,
             countdownSeconds: 0,
-            appearance: "dark",
+            appearance: i === 0 ? "light" : "dark",
           },
         });
       await new Promise<void>((resolve, reject) => {
@@ -55,13 +61,14 @@ async function seed(page: Page, count = 4, locale: Locale = "ru") {
         tx.onabort = () => reject(tx.error);
       });
       db.close();
+      localStorage.setItem("teleo.theme", "light");
       localStorage.setItem("teleo.selectedScript", "script-0");
       localStorage.setItem("teleo.locale", locale);
     },
     { count, locale },
   );
   await page.reload();
-  await expect(page.locator(".title-input")).toHaveValue("Знакомство");
+  await expect(currentScriptTitle(page)).toHaveText("Знакомство");
 }
 
 async function showLibrary(page: Page) {
@@ -111,10 +118,7 @@ test("Open last resumes the last reader document rather than the current editor 
   await expect
     .poll(() => view.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(600);
-  await page
-    .locator(".reader")
-    .getByRole("button", { name: t.exit, exact: true })
-    .click();
+  await exitReader(page);
   const position = await page.evaluate(() =>
     Number(localStorage.getItem("teleo.position.script-0")),
   );
@@ -124,7 +128,7 @@ test("Open last resumes the last reader document rather than the current editor 
     .filter({ hasText: "Текст 1" })
     .click();
   await page.reload();
-  await expect(page.locator(".title-input")).toHaveValue("Текст 1");
+  await expect(currentScriptTitle(page)).toHaveText("Текст 1");
   await page.getByRole("button", { name: t.openLast, exact: true }).click();
   await expect(page.locator(".reader article")).toHaveText(body.trim());
   await expect
@@ -137,17 +141,14 @@ test("Open last resumes the last reader document rather than the current editor 
       .locator(".approved-reader-toolbar")
       .getByRole("button", { name: t.play, exact: true }),
   ).toBeVisible();
-  await page
-    .locator(".reader")
-    .getByRole("button", { name: t.exit, exact: true })
-    .click();
+  await exitReader(page);
   await (await action(page, "Знакомство", t.delete)).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: t.confirm, exact: true })
     .click();
   await page.getByRole("button", { name: t.openLast, exact: true }).click();
-  await expect(page.locator(".reader-script-title")).toHaveText("Текст 1");
+  await expect(currentScriptTitle(page)).toHaveText("Текст 1");
 });
 
 for (const profile of ["standard", "r400", "custom"])
@@ -205,7 +206,7 @@ for (const profile of ["standard", "r400", "custom"])
     ).toContainText("1.0×");
   });
 
-test("appearance buttons cycle directly and the default settings fit the viewport", async ({
+test("settings fit the viewport with only the dark interface available", async ({
   page,
 }, info) => {
   const t = dictionaries.ru;
@@ -217,11 +218,7 @@ test("appearance buttons cycle directly and the default settings fit the viewpor
     [844, 390],
   ]) {
     await page.setViewportSize({ width, height });
-    const trigger = page.locator(".app-shell > header .top-settings > button");
-    await trigger.click();
-    const menu = page.locator(
-      `[id="${await trigger.getAttribute("aria-controls")}"]`,
-    );
+    const menu = await openSettings(page, t);
     await expect(menu).toBeVisible();
     const bounds = (await menu.boundingBox())!;
     expect(bounds.y).toBeGreaterThanOrEqual(0);
@@ -230,40 +227,24 @@ test("appearance buttons cycle directly and the default settings fit the viewpor
       await menu.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBe(true);
     for (const control of await menu
-      .locator(".settings-language,.appearance-row,.welcome-preference,summary")
+      .locator(".settings-language-option,.welcome-preference > button,summary")
       .all()) {
       await control.scrollIntoViewIfNeeded();
       const r = await control.boundingBox();
       expect(r!.y).toBeGreaterThanOrEqual(bounds!.y);
       expect(r!.y + r!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height);
     }
-    await menu
-      .getByRole("combobox", { name: t.language, exact: true })
-      .scrollIntoViewIfNeeded();
+    await menu.locator(".settings-language-list").scrollIntoViewIfNeeded();
+    await expect(menu.getByRole("radio")).toHaveCount(3);
     await expect(
-      menu.getByRole("combobox", { name: t.language, exact: true }),
-    ).toBeVisible();
-    const appearance = menu.getByRole("button", {
-      name: t.readingAppearance,
-      exact: true,
-    });
-    await expect(appearance).not.toHaveAttribute("aria-haspopup");
-    await appearance.click();
-    await expect(appearance.locator("small")).toHaveText(t.light);
-    await appearance.click();
-    await expect(appearance.locator("small")).toHaveText(t.dark);
-    const theme = menu.getByRole("button", {
-      name: t.interfaceTheme,
-      exact: true,
-    });
-    await expect(theme).not.toHaveAttribute("aria-haspopup");
-    for (const state of ["light", "dark", "system"] as const) {
-      await theme.click();
-      await expect(page.locator(".app-shell")).toHaveClass(
-        new RegExp(`theme-${state}`),
+      menu.locator(".settings-language-list input:checked"),
+    ).toHaveValue("ru");
+    for (const name of [t.readingAppearance, t.interfaceTheme])
+      await expect(menu.getByRole("button", { name, exact: true })).toHaveCount(
+        0,
       );
-    }
-    await expect(page.locator("[popover]:popover-open")).toHaveCount(1);
+    await expect(page.locator(".app-shell")).toHaveClass(/theme-dark/);
+    await expect(page.locator("[popover]:popover-open")).toHaveCount(0);
     await menu.screenshot({
       path: info.outputPath(`settings-${width}x${height}.png`),
     });
@@ -271,7 +252,36 @@ test("appearance buttons cycle directly and the default settings fit the viewpor
   }
 });
 
-test("folder ellipsis, transparent actions and selection dot match the refined library", async ({
+test("folder picker closes without moving the script", async ({ page }) => {
+  const t = dictionaries.ru;
+  await seed(page);
+  const actions = page.getByRole("toolbar", {
+    name: t.documentActions,
+    exact: true,
+  });
+  const picker = actions.getByRole("combobox", { name: t.scriptFolder });
+  await expect(picker).toHaveText("Сценарии");
+  for (const close of ["trigger", "outside", "escape"]) {
+    await picker.click();
+    await expect(picker).toHaveAttribute("aria-expanded", "true");
+    const selected = page.getByRole("option", { selected: true });
+    await expect(selected).toHaveCSS("background-image", /linear-gradient/);
+    if (close === "trigger") await picker.click();
+    else if (close === "outside")
+      await page.locator(".editor-heading h2").click();
+    else await page.keyboard.press("Escape");
+    await expect(picker).toHaveAttribute("aria-expanded", "false");
+    await expect(picker).toHaveText("Сценарии");
+  }
+  await chooseSelect(picker, "");
+  await expect(picker).toHaveText(t.noFolder);
+  await picker.click();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveAttribute("aria-expanded", "false");
+  await expect(picker).toHaveText(t.noFolder);
+});
+
+test("folder ellipsis, transparent actions and selection highlight match the refined library", async ({
   page,
 }, info) => {
   await seed(page);
@@ -298,18 +308,9 @@ test("folder ellipsis, transparent actions and selection dot match the refined l
   const selected = row.locator(".library-document");
   await expect(selected).toHaveAttribute("aria-current", "true");
   await expect(selected).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  const dot = await selected.evaluate((el) => {
-    const dot = getComputedStyle(el.querySelector(".library-dot")!);
-    return {
-      color: dot.backgroundColor,
-      width: dot.width,
-      height: dot.height,
-      radius: dot.borderRadius,
-    };
-  });
-  expect(dot.color).not.toBe("rgba(0, 0, 0, 0)");
-  expect(dot.width).toBe(dot.height);
-  expect(dot.radius).toBe("50%");
+  await expect(row).toHaveClass(/current-script/);
+  await expect(row).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(library.locator(".library-dot")).toHaveCount(0);
   const controls = row.locator(".library-row-actions");
   await controls.hover();
   await expect(controls).toHaveCSS("background-image", "none");
@@ -328,13 +329,14 @@ test("folder ellipsis, transparent actions and selection dot match the refined l
     .filter({ hasText: "Текст 1" })
     .click();
   await expect(selected).not.toHaveAttribute("aria-current", "true");
-  await expect(library.locator(".library-dot")).toHaveCount(1);
+  await expect(library.locator(".library-dot")).toHaveCount(0);
+  await expect(library.locator(".script-row.current-script")).toHaveCount(1);
   await expect(
     library.locator('.library-document[aria-current="true"]'),
   ).toHaveCount(1);
 });
 
-test("reader has one alignment outline, no phone button and round appearance symbols", async ({
+test("reader stays dark for old light scripts and keeps the alignment control", async ({
   page,
 }, info) => {
   const t = dictionaries.ru;
@@ -343,22 +345,11 @@ test("reader has one alignment outline, no phone button and round appearance sym
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Абзац для проверки воспроизведения. ".repeat(400));
   await page.getByRole("textbox", { name: t.body, exact: true }).blur();
-  const trigger = page.locator(".app-shell > header .top-settings > button");
-  await trigger.click();
-  const settings = page.locator(
-    `[id="${await trigger.getAttribute("aria-controls")}"]`,
-  );
-  for (const symbol of await settings.locator(".appearance-symbol").all()) {
-    await expect(symbol).toHaveCSS("border-radius", "50%");
-    const box = await symbol.boundingBox();
-    expect(box!.width).toBeCloseTo(box!.height, 3);
-  }
-  await settings
-    .locator(".appearance-content")
-    .screenshot({ path: info.outputPath("round-appearance.png") });
-  await page.keyboard.press("Escape");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await page.getByRole("button", { name: t.read, exact: true }).click();
   const reader = page.locator(".reader");
+  await expect(reader).toHaveClass(/\bdark\b/);
   const toolbar = reader.locator(".approved-reader-toolbar");
   await expect(toolbar).toBeVisible();
   await expect(
@@ -460,15 +451,55 @@ test("right-edge actions and All folders disclosure do not overlap counts or ope
   await expect(
     library.getByRole("button", { name: t.openDemo, exact: true }),
   ).toHaveCount(0);
+  await library.locator(".library-search-toggle").click();
   await library.getByRole("searchbox").fill("уникальный-1");
+  await library.getByRole("searchbox").press("Enter");
   await expect(library.locator(".script-row")).toHaveCount(1);
   await library
     .getByRole("button", { name: t.expandFolders, exact: true })
     .click();
   await expect(library.locator(".library-folders")).toBeVisible();
+  await library.locator(".library-search-toggle").click();
   await library.getByRole("searchbox").fill("");
+  await library.getByRole("searchbox").press("Enter");
   await expect(library.locator(".script-row")).toHaveCount(4);
-  await expect(page.locator(".title-input")).toHaveValue("Знакомство");
+  await expect(currentScriptTitle(page)).toHaveText("Знакомство");
+});
+
+test("compact naming dialog and full-width search use muted text focus", async ({
+  page,
+}) => {
+  await seed(page);
+  const library = page.locator(".library");
+  const gear = library.locator(".library-settings-toggle");
+  const heading = library.locator(".library-heading");
+  const search = library.locator(".library-search-toggle");
+  const h = (await heading.boundingBox())!;
+  await search.click();
+  const field = library.getByRole("searchbox");
+  await expect(field).toBeFocused();
+  await expect(gear).toHaveCount(0);
+  await expect(field).toHaveCSS("outline-style", "none");
+  const f = (await library.locator(".library-heading-search").boundingBox())!;
+  expect(Math.abs(f.x - h.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(f.width - h.width)).toBeLessThanOrEqual(1);
+  await library
+    .getByRole("button", { name: dictionaries.ru.closeSearch })
+    .click();
+  await expect(gear).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await (
+    await action(page, "Знакомство", dictionaries.ru.renameScript)
+  ).click();
+  const dialog = page.locator(".action-dialog-name");
+  await expect(dialog.getByRole("textbox")).toBeFocused();
+  await expect(dialog.getByRole("textbox")).toHaveCSS("outline-style", "none");
+  await expect(dialog.getByRole("textbox")).toHaveCSS("box-shadow", "none");
+  const bounds = (await dialog.boundingBox())!;
+  expect(bounds.width).toBeLessThanOrEqual(320);
+  expect(bounds.height).toBeLessThanOrEqual(205);
+  await dialog.getByRole("button", { name: dictionaries.ru.cancel }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("renaming current and other scripts preserves drafts, selection and saved content", async ({
@@ -486,7 +517,7 @@ test("renaming current and other scripts preserves drafts, selection and saved c
   await expect(dialog.getByRole("alert")).toHaveText(t.nameRequired);
   await dialog.getByRole("textbox").fill("Новое название");
   await dialog.getByRole("button", { name: t.save, exact: true }).click();
-  await expect(page.locator(".title-input")).toHaveValue("Новое название");
+  await expect(currentScriptTitle(page)).toHaveText("Новое название");
   await expect(body).toHaveValue("Самая свежая правка без потери текста");
   await (await action(page, "Текст 1", t.renameScript)).click();
   await dialog.getByRole("textbox").fill("Другой текст");
@@ -495,10 +526,10 @@ test("renaming current and other scripts preserves drafts, selection and saved c
   await expect(
     page.locator(".script-row strong").filter({ hasText: "Другой текст" }),
   ).toBeVisible();
-  await expect(page.locator(".title-input")).toHaveValue("Новое название");
+  await expect(currentScriptTitle(page)).toHaveText("Новое название");
   await expect(body).toHaveValue("Самая свежая правка без потери текста");
   await page.reload();
-  await expect(page.locator(".title-input")).toHaveValue("Новое название");
+  await expect(currentScriptTitle(page)).toHaveText("Новое название");
   await expect(body).toHaveValue("Самая свежая правка без потери текста");
   await page
     .locator(".library-document")
@@ -583,28 +614,21 @@ test("reference composition, keyboard actions and locale switching", async ({
     .getByRole("button", { name: dictionaries.ru.cancel, exact: true })
     .click();
   await expect(remove).toBeFocused();
+  await library.locator(".library-search-toggle").click();
   await library.getByRole("searchbox").fill("уникальный-0");
+  await library.getByRole("searchbox").press("Enter");
   for (const locale of ["en", "uk", "ru"] as const) {
-    const current = (await page.locator("html").getAttribute("lang")) as Locale;
-    const trigger = page.locator(".top-settings > button");
-    await trigger.click();
-    const popup = page.locator(
-      `[id="${await trigger.getAttribute("aria-controls")}"]`,
-    );
-    await chooseSelect(
-      popup.getByRole("combobox", {
-        name: dictionaries[current].language,
-        exact: true,
-      }),
-      locale,
-    );
+    await chooseStudioLanguage(page, locale);
     await page.keyboard.press("Escape");
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(library.locator(".library-footer > button")).toHaveText([
       dictionaries[locale].import,
       dictionaries[locale].openLast,
     ]);
-    await expect(library.getByRole("searchbox")).toHaveValue("уникальный-0");
+    await expect(library.locator(".library-search-filter")).toHaveText(
+      "уникальный-0",
+    );
+    await expect(library.getByRole("searchbox")).toHaveCount(0);
     await expect(library.locator(".script-row")).toHaveCount(1);
   }
 });
@@ -639,13 +663,19 @@ for (const locale of ["ru", "en", "uk"] as const)
       const folder = await library
         .getByRole("button", { name: t.newFolder, exact: true })
         .boundingBox();
-      expect(create!.y).toBe(folder!.y);
-      expect(create!.x + create!.width).toBeLessThan(folder!.x);
+      if (Math.abs(create!.y - folder!.y) < 1) {
+        expect(create!.x + create!.width).toBeLessThan(folder!.x);
+      } else {
+        expect(create!.y + create!.height).toBeLessThan(folder!.y);
+        expect(Math.abs(create!.x - folder!.x)).toBeLessThanOrEqual(1);
+      }
       const all = await library.locator(".library-all-folders").boundingBox();
       const trash = await library.locator(".library-trash-row").boundingBox();
       const footer = await library.locator(".library-footer").boundingBox();
       const bounds = await library.boundingBox();
-      expect(all!.y).toBeGreaterThan(create!.y + create!.height);
+      expect(all!.y).toBeGreaterThan(
+        Math.max(create!.y + create!.height, folder!.y + folder!.height),
+      );
       expect(trash!.y).toBeLessThan(footer!.y);
       expect(footer!.y + footer!.height).toBeLessThan(
         bounds!.y + bounds!.height,
@@ -677,18 +707,20 @@ for (const locale of ["ru", "en", "uk"] as const)
           path: info.outputPath(`panel-${width}.png`),
         });
     }
-    await library
-      .getByRole("searchbox", { name: t.search, exact: true })
-      .fill("уникальный-17");
+    await library.locator(".library-search-toggle").click();
+    await library.getByRole("searchbox").fill("уникальный-17");
+    await library.getByRole("searchbox").press("Enter");
     await expect(library.locator(".script-row")).toHaveCount(1);
     await expect(library.locator(".script-row strong")).toHaveText("Текст 17");
+    await library.locator(".library-search-toggle").click();
     await library.getByRole("searchbox").fill("no such document");
+    await library.getByRole("searchbox").press("Enter");
     await expect(library.getByRole("status")).toHaveText(t.noSearchResults);
+    await library.locator(".library-search-toggle").click();
     await library.getByRole("searchbox").fill("");
+    await library.getByRole("searchbox").press("Enter");
     await expect(library.locator(".script-row")).toHaveCount(45);
-    await library
-      .getByRole("button", { name: t.closeLibrary, exact: true })
-      .click();
+    await page.locator("header .topbar-library").click();
     await expect(library).toBeHidden();
   });
 
@@ -756,7 +788,7 @@ test("folder creation, expansion, rename, navigation and safe folder removal", a
     .getByRole("button", { name: t.confirm, exact: true })
     .click();
   await expect(library.locator(".script-row")).toHaveCount(4);
-  await expect(page.locator(".title-input")).toHaveValue("Знакомство");
+  await expect(currentScriptTitle(page)).toHaveText("Знакомство");
   await page.reload();
   await expect(page.locator(".script-row")).toHaveCount(4);
 });
@@ -768,7 +800,7 @@ test("document creation, trash restore, confirmed permanent deletion and last do
   await seed(page);
   const library = page.locator(".library");
   await library.getByRole("button", { name: t.newScript, exact: true }).click();
-  await page.locator(".title-input").fill("Новый документ");
+  await renameCurrentScript(page, t, "Новый документ");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill("Последние несохранённые слова");
@@ -795,18 +827,14 @@ test("document creation, trash restore, confirmed permanent deletion and last do
     page.getByRole("textbox", { name: t.body, exact: true }),
   ).toHaveValue("Последние несохранённые слова");
   await page.reload();
-  await expect(page.locator(".title-input")).toHaveValue("Новый документ");
+  await expect(currentScriptTitle(page)).toHaveText("Новый документ");
   await page.setViewportSize({ width: 375, height: 812 });
   await showLibrary(page);
   await library.getByRole("button", { name: t.openLast, exact: true }).click();
   await expect(library).toBeHidden();
   await expect(page.locator(".reader")).toBeVisible();
-  await prepareReader(page, t);
-  await expect(page.locator(".title-input")).toHaveValue("Новый документ");
-  await page
-    .locator(".reader")
-    .getByRole("button", { name: t.exit, exact: true })
-    .click();
+  await expect(currentScriptTitle(page)).toHaveText("Новый документ");
+  await exitReader(page);
   await showLibrary(page);
   await (await action(page, "Новый документ", t.delete)).click();
   await page

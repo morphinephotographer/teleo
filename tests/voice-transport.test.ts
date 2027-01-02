@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { joinResults, voiceOptions } from "../apps/web/src/voice-follow";
 
 const list = (...phrases: string[]) =>
@@ -23,6 +23,17 @@ describe("speech result handling", () => {
 });
 
 describe("field-test switches", () => {
+  // Node versions with Web Storage retain URL overrides across test cases.
+  afterEach(() => {
+    for (const name of [
+      "voicemode",
+      "voicedelay",
+      "voicereuse",
+      "voicelang",
+      "voicelog",
+    ])
+      globalThis.sessionStorage?.removeItem("teleo." + name);
+  });
   it("reads mode, delay, reuse and language from the address", () => {
     expect(
       voiceOptions(

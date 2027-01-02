@@ -1,5 +1,5 @@
 import { readerTypography } from "./helpers";
-import { prepareReader } from "./helpers";
+import { prepareReader, exitReader } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
 const t = dictionaries.en;
@@ -121,7 +121,7 @@ test("Back dismisses a modal and fullscreen rejection does not break editing", a
     document.exitFullscreen = () =>
       Promise.reject(Error("Audit fullscreen denied"));
   });
-  await page.getByRole("button", { name: t.editor, exact: true }).click();
+  await exitReader(page);
   await expect(
     page.getByRole("textbox", { name: t.body, exact: true }),
   ).toBeVisible();
@@ -150,10 +150,7 @@ test("responsive editor, reading, language menus and remote at six sizes plus la
   ]) {
     await page.setViewportSize({ width, height });
     if (width <= 900 && (await page.locator(".library").isVisible()))
-      await page
-        .locator(".library")
-        .getByRole("button", { name: t.closeLibrary, exact: true })
-        .click();
+      await page.locator("header .topbar-library").click();
     await expect(
       page.getByRole("textbox", { name: t.body, exact: true }),
     ).toBeVisible();
@@ -200,7 +197,7 @@ test("responsive editor, reading, language menus and remote at six sizes plus la
       animations: "disabled",
       path: `docs/screenshots/full-audit-${info.project.name}-reader-${width}x${height}.png`,
     });
-    await page.getByRole("button", { name: t.editor, exact: true }).click();
+    await exitReader(page);
   }
   await page.goto("/remote?lang=en");
   for (const [width, height] of [

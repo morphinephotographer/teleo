@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Мікрофон потрібен, щоб текст рухався в темпі вашого мовлення.";
+"NSSpeechRecognitionUsageDescription" = "Apple розпізнає мовлення, щоб знайти поточний рядок, і може обробляти звук на своїх серверах.";

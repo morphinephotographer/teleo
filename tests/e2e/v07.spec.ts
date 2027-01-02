@@ -311,7 +311,7 @@ test("branded QR decodes at native and rendered sizes; confirmed pairing, device
       },
     }),
   );
-  await pair.getByRole("button", { name: t.copy, exact: true }).click();
+  await pair.getByRole("button", { name: t.pairCopyLink, exact: true }).click();
   expect(
     await page.evaluate(
       (url) =>
@@ -333,7 +333,7 @@ test("branded QR decodes at native and rendered sizes; confirmed pairing, device
     await page.setViewportSize({ width, height });
     await expect(img).toBeInViewport();
     await expect(
-      pair.getByRole("button", { name: t.copy, exact: true }),
+      pair.getByRole("button", { name: t.pairCopyLink, exact: true }),
     ).toBeInViewport();
     if (process.platform === "darwin")
       decode((await img.screenshot()).toString("base64"), invite);
@@ -458,11 +458,11 @@ test("QR expiry and server error expose compact recovery", async ({ page }) => {
   await expect(pair.locator("img")).toBeVisible();
   await pair.getByRole("button", { name: t.close, exact: true }).click();
   await page.reload();
-  await page.route("**/api/rooms", (route) => route.abort());
+  await page.route("**/api/rooms?*", (route) => route.abort());
   await trigger.click();
   await expect(pair.getByRole("status")).toHaveText(t.serverUnreachable);
   await expect(pair.locator("img,a")).toHaveCount(0);
-  await page.unroute("**/api/rooms");
+  await page.unroute("**/api/rooms?*");
   await pair.getByRole("button", { name: t.reconnect, exact: true }).click();
   await expect(pair.locator("img")).toBeVisible();
 });

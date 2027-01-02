@@ -1,4 +1,10 @@
-import { useId, useRef, useState } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import type { Folder, Script } from "../../../packages/protocol/domain";
 import type { Key, Locale } from "./i18n";
 import { IMPORT_ACCEPT } from "./import-file";
@@ -26,7 +32,11 @@ export function LibraryPanel({
   search,
   folder,
   ready,
-  onClose,
+  settingsOpen,
+  settingsContent,
+  mobileActions,
+  onOpenSettings,
+  onCloseSettings,
   onCreate,
   onSearch,
   onFolder,
@@ -45,7 +55,11 @@ export function LibraryPanel({
   search: string;
   folder: string;
   ready: boolean;
-  onClose: () => void;
+  settingsOpen: boolean;
+  settingsContent: ReactNode;
+  mobileActions?: ReactNode;
+  onOpenSettings: () => void;
+  onCloseSettings: () => void;
   onCreate: () => void;
   onSearch: (value: string) => void;
   onFolder: (id: string) => void;
@@ -59,6 +73,30 @@ export function LibraryPanel({
   const [foldersExpanded, setFoldersExpanded] = useState(true);
   const [restoring, setRestoring] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchDraft, setSearchDraft] = useState(search);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const settingsToggle = useRef<HTMLButtonElement>(null);
+  const settingsBack = useRef<HTMLButtonElement>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const searchFormId = useId();
+  const openSearch = () => {
+    setSearchDraft(search);
+    setSearchOpen(true);
+  };
+  const closeSearch = () => {
+    setSearchOpen(false);
+    requestAnimationFrame(() =>
+      searchToggle.current?.focus({ preventScroll: true }),
+    );
+  };
+  useLayoutEffect(() => {
+    if (searchOpen) {
+      searchInput.current?.focus({ preventScroll: true });
+      searchInput.current?.select();
+    }
+  }, [searchOpen]);
+
   const listId = useId();
   const foldersId = useId();
   const query = search.toLocaleLowerCase();
@@ -76,7 +114,13 @@ export function LibraryPanel({
       {items.map((s) => {
         const title = s.title || t("untitled");
         return (
-          <div className="script-row" key={s.scriptId}>
+          <div
+            className={
+              "script-row" +
+              (!trashOpen && s.scriptId === selected ? " current-script" : "")
+            }
+            key={s.scriptId}
+          >
             <button
               className={
                 "library-document" +
@@ -88,9 +132,6 @@ export function LibraryPanel({
               disabled={trashOpen}
               onClick={() => onOpen(s.scriptId)}
             >
-              {!trashOpen && s.scriptId === selected && (
-                <i className="library-dot" aria-hidden="true" />
-              )}
               <Icon name="file" />
               <span>
                 <strong>{title}</strong>
@@ -161,12 +202,143 @@ export function LibraryPanel({
       })}
     </div>
   );
+  useLayoutEffect(() => {
+    if (settingsOpen) settingsBack.current?.focus({ preventScroll: true });
+  }, [settingsOpen]);
+  const returnToLibrary = () => {
+    onCloseSettings();
+    requestAnimationFrame(() =>
+      settingsToggle.current?.focus({ preventScroll: true }),
+    );
+  };
+  if (settingsOpen)
+    return (
+      <aside
+        className="library library-settings"
+        aria-label={t("library")}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            !event.defaultPrevented &&
+            !document.querySelector("dialog[open], [popover]:popover-open")
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            returnToLibrary();
+          }
+        }}
+      >
+        <div className="library-heading library-settings-heading">
+          <h2>{t("appSettings")}</h2>
+          <button
+            type="button"
+            ref={settingsBack}
+            className="icon-button library-heading-control"
+            aria-label={t("back")}
+            title={t("back")}
+            onClick={returnToLibrary}
+          >
+            <Icon name="back" />
+          </button>
+        </div>
+        {settingsContent}
+      </aside>
+    );
   return (
     <aside className="library" aria-label={t("library")}>
-      <div className="library-heading">
+      <div className={"library-heading" + (searchOpen ? " searching" : "")}>
         <h2>{t("library")}</h2>
-        <IconButton name="close" label={t("closeLibrary")} onClick={onClose} />
+        {searchOpen ? (
+          <form
+            className="library-heading-search"
+            id={searchFormId}
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSearch(searchDraft.trim());
+              closeSearch();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeSearch();
+              }
+            }}
+          >
+            <button
+              type="submit"
+              className="icon-button library-search-toggle"
+              aria-label={t("applySearch")}
+              title={t("applySearch")}
+            >
+              <Icon name="search" />
+            </button>
+            <input
+              ref={searchInput}
+              type="search"
+              aria-label={t("search")}
+              placeholder={t("searchPlaceholder")}
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
+            />
+            <button
+              type="button"
+              className="icon-button library-search-close"
+              aria-label={t("closeSearch")}
+              title={t("closeSearch")}
+              onClick={closeSearch}
+            >
+              <Icon name="close" />
+            </button>
+          </form>
+        ) : (
+          <button
+            ref={searchToggle}
+            type="button"
+            className={
+              "icon-button library-search-toggle" + (search ? " active" : "")
+            }
+            aria-label={t("search")}
+            aria-expanded={false}
+            title={t("search")}
+            onClick={openSearch}
+          >
+            <Icon name="search" />
+          </button>
+        )}
+        {!searchOpen && (
+          <button
+            ref={settingsToggle}
+            type="button"
+            className="icon-button library-heading-control library-settings-toggle"
+            aria-label={t("appSettings")}
+            title={t("appSettings")}
+            aria-expanded={false}
+            onClick={() => {
+              setSearchOpen(false);
+              onOpenSettings();
+            }}
+          >
+            <Icon name="settings" />
+          </button>
+        )}
       </div>
+      {!!search && !searchOpen && (
+        <button
+          type="button"
+          className="library-search-filter"
+          aria-label={t("clearSearch") + ": " + search}
+          title={t("clearSearch")}
+          onClick={() => {
+            onSearch("");
+            searchToggle.current?.focus({ preventScroll: true });
+          }}
+        >
+          <span>{search}</span>
+          <Icon name="close" />
+        </button>
+      )}
       <div className="library-create">
         <button disabled={!ready} onClick={onCreate}>
           {t("newScript")}
@@ -177,16 +349,6 @@ export function LibraryPanel({
         >
           {t("newFolder")}
         </button>
-      </div>
-      <div className="library-search">
-        <Icon name="search" />
-        <input
-          type="search"
-          aria-label={t("search")}
-          placeholder={t("search")}
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-        />
       </div>
       <div className="library-content">
         <div className="library-all-folders">
@@ -322,6 +484,9 @@ export function LibraryPanel({
         </button>
       </div>
       <div className="library-footer">
+        {!trashOpen && mobileActions && (
+          <div className="mobile-library-actions">{mobileActions}</div>
+        )}
         <input
           ref={input}
           type="file"
@@ -335,13 +500,19 @@ export function LibraryPanel({
         />
         <button
           disabled={!ready}
+          aria-label={t("import")}
           title={t("importFormats")}
           onClick={() => input.current?.click()}
         >
           <Icon name="import" />
           <span>{t("import")}</span>
         </button>
-        <button disabled={!ready || scripts.length === 0} onClick={onOpenLast}>
+        <button
+          aria-label={t("openLast")}
+          title={t("openLast")}
+          disabled={!ready || scripts.length === 0}
+          onClick={onOpenLast}
+        >
           <Icon name="book" />
           <span>{t("openLast")}</span>
         </button>

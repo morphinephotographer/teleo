@@ -22,6 +22,7 @@ import { stepSpeed } from "../../../packages/protocol/speed";
 export type { PlaybackState } from "../../../packages/protocol/control";
 export type RemoteEvent = {
   type: string;
+  manual?: boolean;
   id?: string;
   command?: ControlCommand;
   transfer?: QuickSend;
@@ -70,28 +71,57 @@ export class RemoteLink {
   constructor(
     private base = import.meta.env.VITE_RELAY_URL || location.origin,
   ) {}
+  manualCode = "";
   async host() {
     this.close();
     const request = new AbortController();
     this.creating = request;
     const timer = setTimeout(() => request.abort(), 8000);
     try {
-      const response = await fetch(this.base + "/api/rooms", {
+      const response = await fetch(this.base + "/api/rooms?manual=1", {
         method: "POST",
         signal: request.signal,
       });
       if (!response.ok) throw Error("unavailable");
-      const { id, host, invite } = await response.json();
+      const { id, host, invite, code } = await response.json();
       if (this.creating !== request || request.signal.aborted)
         throw Error("cancelled");
       this.creating = undefined;
       this.start(id, host);
+      this.manualCode =
+        typeof code === "string" && /^\d{4}$/.test(code) ? code : "";
       const destination = new URL("/remote", location.origin);
       const lang = new URLSearchParams(location.search).get("lang");
       if (lang && ["en", "uk", "ru"].includes(lang))
         destination.searchParams.set("lang", lang);
       destination.hash = `pair=${id}.${invite}`;
       return destination.href;
+    } finally {
+      clearTimeout(timer);
+      if (this.creating === request) this.creating = undefined;
+    }
+  }
+  async controllerCode(code: string) {
+    if (!/^\d{4}$/.test(code)) throw Error("pairCodeInvalid");
+    this.close();
+    const request = new AbortController();
+    this.creating = request;
+    const timer = setTimeout(() => request.abort(), 8000);
+    try {
+      const response = await fetch(this.base + "/api/pair-code", {
+        method: "POST",
+        body: code,
+        signal: request.signal,
+      });
+      if (!response.ok)
+        throw Error(
+          response.status === 429 ? "pairCodeLimited" : "pairCodeInvalid",
+        );
+      const { pair } = await response.json();
+      if (this.creating !== request || request.signal.aborted)
+        throw Error("cancelled");
+      this.creating = undefined;
+      this.controller(pair);
     } finally {
       clearTimeout(timer);
       if (this.creating === request) this.creating = undefined;
@@ -393,6 +423,7 @@ export class RemoteLink {
     }
   }
   close() {
+    this.manualCode = "";
     this.rejectTransfers();
     this.creating?.abort();
     this.creating = undefined;

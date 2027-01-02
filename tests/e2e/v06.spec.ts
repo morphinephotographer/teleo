@@ -1,3 +1,4 @@
+import { renameCurrentScript, currentScriptTitle } from "./helpers";
 import { prepareReader } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { dictionaries } from "../../apps/web/src/i18n";
@@ -16,9 +17,7 @@ async function create(page: Page, locale: "en" | "uk" | "ru" = "en") {
     .getByRole("button", { name: t.newScript, exact: true })
     .first()
     .click();
-  await page
-    .getByRole("textbox", { name: t.title, exact: true })
-    .fill("A clear voice");
+  await renameCurrentScript(page, t, "A clear voice");
   await page
     .getByRole("textbox", { name: t.body, exact: true })
     .fill(
@@ -478,10 +477,7 @@ for (const locale of ["en", "uk", "ru"] as const) {
     dialog = page.getByRole("dialog", { name: t.deleteFolder, exact: true });
     await dialog.getByRole("button", { name: t.confirm, exact: true }).click();
     await expect(page.locator(".script-list button")).toHaveCount(1);
-    await page
-      .locator(".library")
-      .getByRole("button", { name: t.closeLibrary, exact: true })
-      .click();
+    await page.locator("header .topbar-library").click();
     const actions = page.getByRole("toolbar", {
       name: t.documentActions,
       exact: true,
@@ -630,9 +626,7 @@ test("JSON import/export validation, centered import and folder associations sur
       ]),
     ),
   });
-  await expect(
-    page.getByRole("textbox", { name: t.title, exact: true }),
-  ).toHaveValue("JSON import");
+  await expect(currentScriptTitle(page)).toHaveText("JSON import");
   if (!(await page.locator(".library").isVisible()))
     await page
       .locator("header")
@@ -666,10 +660,7 @@ test("JSON import/export validation, centered import and folder associations sur
     .getByRole("option", { name: "Archive", exact: true })
     .getAttribute("data-value"))!;
   await page.keyboard.press("Escape");
-  await page
-    .locator(".library")
-    .getByRole("button", { name: t.closeLibrary, exact: true })
-    .click();
+  await page.locator("header .topbar-library").click();
   await chooseSelect(
     page.getByRole("combobox", { name: t.scriptFolder, exact: true }),
     folderId,
@@ -687,18 +678,16 @@ test("JSON import/export validation, centered import and folder associations sur
   dialog = page.getByRole("dialog", { name: t.deleteFolder, exact: true });
   await dialog.getByRole("button", { name: t.confirm, exact: true }).click();
   await expect(page.locator(".script-list button")).toHaveCount(2);
-  await page
-    .locator(".library")
-    .getByRole("button", { name: t.closeLibrary, exact: true })
-    .click();
+  await page.locator("header .topbar-library").click();
   await expect(
     page.getByRole("combobox", { name: t.scriptFolder, exact: true }),
   ).toContainText(t.noFolder);
   const download = page.waitForEvent("download");
   await page
     .getByRole("toolbar")
-    .getByRole("button", { name: t.exportJSON, exact: true })
+    .getByRole("button", { name: t.exportMenu, exact: true })
     .click();
+  await page.getByRole("menuitem", { name: "JSON", exact: true }).click();
   const file = await download;
   const { readFile } = await import("node:fs/promises");
   const bundle = JSON.parse(await readFile((await file.path())!, "utf8"));

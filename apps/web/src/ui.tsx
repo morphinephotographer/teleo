@@ -10,6 +10,10 @@ export type IconName =
   | "more"
   | "documentPlus"
   | "copy"
+  | "export"
+  | "history"
+  | "json"
+  | "tour"
   | "alignLeft"
   | "alignCenter"
   | "alignRight"
@@ -35,14 +39,45 @@ export type IconName =
   | "restart"
   | "mirror"
   | "focus"
+  | "shrink"
+  | "speedometer"
   | "fullscreen"
   | "previous"
   | "next"
   | "text"
   | "sun"
   | "microphone"
+  | "camera"
+  | "record"
+  | "stopRecord"
   | "trash";
 const paths: Record<IconName, ReactNode> = {
+  camera: (
+    <>
+      <rect x="3" y="6" width="13" height="12" rx="3" />
+      <path d="m16 10 5-3v10l-5-3" />
+    </>
+  ),
+  record: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  stopRecord: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <rect
+        x="8"
+        y="8"
+        width="8"
+        height="8"
+        rx="1.5"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
   pencil: <path d="m16 3 5 5-12 12-6 1 1-6L16 3Zm-2 2 5 5M4 15l5 5" />,
   folder: (
     <path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
@@ -81,6 +116,23 @@ const paths: Record<IconName, ReactNode> = {
   trash: (
     <>
       <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7" />
+    </>
+  ),
+  export: (
+    <path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M10 14 21 3m-8 0h8v8" />
+  ),
+  history: <path d="M3 4v5h5M3.6 9a9 9 0 1 1 .2 6.5M12 7v5l3 2" />,
+  json: (
+    <path d="M9 3H8a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m6-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1" />
+  ),
+  tour: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path
+        d="m10 8.5 5.5 3.5-5.5 3.5Z"
+        fill="currentColor"
+        strokeWidth="1.1"
+      />
     </>
   ),
   copy: (
@@ -141,7 +193,7 @@ const paths: Record<IconName, ReactNode> = {
   library: (
     <>
       <rect x="3" y="4" width="18" height="16" rx="3" />
-      <path d="M9 4v16M5.5 8h1M5.5 12h1" />
+      <path d="M15 4v16M17.5 8h1M17.5 12h1" />
     </>
   ),
   settings: (
@@ -177,7 +229,11 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M5 12h14" />
     </>
   ),
-  fullscreen: <path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" />,
+  fullscreen: <path d="M4 10V4h6m-6 0 6 6m10 4v6h-6m6 0-6-6" />,
+  shrink: <path d="M10 4v6H4m6 0L3 3m11 17v-6h6m-6 0 7 7" />,
+  speedometer: (
+    <path d="M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6M6 13h1m5-7v1m6 6h1" />
+  ),
   previous: <path d="m6 14 6-6 6 6" />,
   next: <path d="m6 10 6 6 6-6" />,
   text: <path d="m3 19 6-14 6 14M5 14h8M16 9h6M19 9v10" />,
@@ -208,6 +264,7 @@ export function Icon({ name }: { name: IconName }) {
 export function IconButton({
   name,
   label,
+  title,
   onClick,
   active,
   disabled,
@@ -215,6 +272,7 @@ export function IconButton({
 }: {
   name: IconName;
   label: string;
+  title?: string;
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
@@ -223,9 +281,13 @@ export function IconButton({
   return (
     <button
       type="button"
-      className={"icon-button " + className}
+      className={
+        "icon-button " +
+        (name === "trash" ? "destructive-icon " : "") +
+        className
+      }
       aria-label={label}
-      title={label}
+      title={title ?? label}
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
